@@ -8,9 +8,9 @@
 > - Mii Creator (mii.nxw.pw) custom features do not work with MiiTuber.
 > - macOS downloads unsigned, see instructions below
 
-Miituber provides an easy, free, open source way to turn your Mii files into a VTuber
+MiiTuber is a free, open-source desktop app that turns Mii files into a live 3D VTuber for OBS.
 
-Everything runs on your own PC. No accounts, no uploads, nothing sent anywhere.
+Everything runs locally on your PC, with no accounts or uploads.
 
 
 ## Download
