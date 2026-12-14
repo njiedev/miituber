@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { CharModel } from "ffl.js";
 import { createCharModel, type FFLContext } from "./fflRenderer";
+import type { MiiAccessories } from "./miiData";
 import {
   adjustCameraForBodyHead,
   getFaceCamera,
@@ -19,6 +20,7 @@ const THUMBNAIL_SIZE = 256;
 export async function renderMiiThumbnailDataUrl(
   ffl: FFLContext,
   miiBytes: Uint8Array,
+  accessories: MiiAccessories | null = null,
 ): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = THUMBNAIL_SIZE;
@@ -44,7 +46,7 @@ export async function renderMiiThumbnailDataUrl(
     // Thumbnails are cached in the library, so they always use the default
     // style instead of whatever style was active when they were rendered.
     const materials = await loadShadingMaterials(DEFAULT_SHADING_STYLE);
-    charModel = await createCharModel(ffl, miiBytes, renderer, materials);
+    charModel = await createCharModel(ffl, miiBytes, renderer, materials, [], accessories);
     attachedBody = await attachBodyToCharModel(charModel, materials);
 
     const scene = new THREE.Scene();

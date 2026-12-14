@@ -26,7 +26,7 @@ import {
 import { LipSyncEnvelope, rootMeanSquare } from "./lib/lipSync";
 import { AvatarScene, type AvatarBackground } from "./lib/scene";
 import { ensureReady, type FFLContext } from "./lib/fflRenderer";
-import { normalizeMiiBytes } from "./lib/miiData";
+import { normalizeMiiBytes, readMiiAccessories } from "./lib/miiData";
 import { renderMiiThumbnailDataUrl } from "./lib/miiThumbnail";
 import {
   friendlyErrorMessage,
@@ -2424,11 +2424,15 @@ async function handleImportFile() {
 
   try {
     const buffer = await file.arrayBuffer();
-    const miiBytes = normalizeMiiBytes(new Uint8Array(buffer));
-    const bytes = Array.from(miiBytes);
+    const fileBytes = new Uint8Array(buffer);
+    // Validates the format (throws for unsupported files) before saving.
+    normalizeMiiBytes(fileBytes);
+    // Keep the file's own bytes: legacy .miic custom items (hats) live past
+    // the 96-byte Mii data and are re-read every time the avatar renders.
+    const bytes = Array.from(fileBytes);
     let thumbnailDataUrl: string | null = null;
     try {
-      thumbnailDataUrl = await renderMiiThumbnail(miiBytes);
+      thumbnailDataUrl = await renderMiiThumbnail(fileBytes);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.warn("[MiiTuber] thumbnail render failed during import", {
@@ -2514,16 +2518,21 @@ async function selectAvatar(id: string) {
 
 async function backfillThumbnail(id: string, bytes: number[]) {
   try {
-    const dataUrl = await renderMiiThumbnail(normalizeMiiBytes(new Uint8Array(bytes)));
+    const dataUrl = await renderMiiThumbnail(new Uint8Array(bytes));
     setAvatarThumbnail(getLibraryStorage(), id, dataUrl);
   } catch (error) {
     console.warn("[MiiTuber] thumbnail backfill failed", { error });
   }
 }
 
-async function renderMiiThumbnail(miiBytes: Uint8Array): Promise<string> {
+/** Render a library thumbnail from a Mii file's raw bytes. */
+async function renderMiiThumbnail(fileBytes: Uint8Array): Promise<string> {
   const ffl = await getFflContext();
-  return renderMiiThumbnailDataUrl(ffl, miiBytes);
+  return renderMiiThumbnailDataUrl(
+    ffl,
+    normalizeMiiBytes(fileBytes),
+    readMiiAccessories(fileBytes),
+  );
 }
 
 async function renderAvatarBytes(miiBytes: number[], name: string) {
@@ -2533,6 +2542,7 @@ async function renderAvatarBytes(miiBytes: number[], name: string) {
     const loadResult = await avatarScene.loadModelFromMiiBytes(
       normalizeMiiBytes(new Uint8Array(miiBytes)),
       ffl,
+      readMiiAccessories(new Uint8Array(miiBytes)),
     );
     const expressionIndex = applyExpressionPose(FFLExpression.Normal, {
       pitch: 0,

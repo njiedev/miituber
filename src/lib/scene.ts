@@ -6,6 +6,7 @@ import type { BodyModel } from "ffl.js/helpers/BodyUtilities.js";
 import type { HeadRotation } from "./types";
 import { FFLExpression } from "./types";
 import { createCharModel, type FFLContext } from "./fflRenderer";
+import type { MiiAccessories } from "./miiData";
 import {
   attachBodyToCharModel,
   computeVisualBox,
@@ -78,7 +79,11 @@ export class AvatarScene {
   /** Style the current model was built with; differs from shadingStyle while a rebuild is pending. */
   private builtShadingStyle: ShadingStyle | null = null;
   /** Source of the current model, kept so a style change can rebuild it. */
-  private loadedMii: { bytes: Uint8Array; ffl: FFLContext } | null = null;
+  private loadedMii: {
+    bytes: Uint8Array;
+    ffl: FFLContext;
+    accessories: MiiAccessories | null;
+  } | null = null;
   /** Model builds are async; chaining them keeps a style change from racing a load. */
   private modelTask: Promise<unknown> = Promise.resolve();
   private expressionIndex = 0;
@@ -150,12 +155,13 @@ export class AvatarScene {
   async loadModelFromMiiBytes(
     miiBytes: Uint8Array,
     ffl: FFLContext,
+    accessories: MiiAccessories | null = null,
   ): Promise<AvatarLoadResult> {
     return this.enqueueModelTask(async () => {
       this.disposeCurrentModel();
       const style = this.shadingStyle;
-      const built = await this.buildModel(miiBytes, ffl, style);
-      this.loadedMii = { bytes: miiBytes, ffl };
+      const built = await this.buildModel(miiBytes, ffl, style, accessories);
+      this.loadedMii = { bytes: miiBytes, ffl, accessories };
       const meshCount = this.installModel(built.charModel, built.attached, style);
 
       // Skinned meshes only get valid world transforms once rendered, and the
@@ -186,12 +192,12 @@ export class AvatarScene {
       const target = this.shadingStyle;
       if (!this.loadedMii || target === this.builtShadingStyle) return;
 
-      const { bytes, ffl } = this.loadedMii;
-      const built = await this.buildModel(bytes, ffl, target);
+      const { bytes, ffl, accessories } = this.loadedMii;
+      const built = await this.buildModel(bytes, ffl, target, accessories);
       // Same Mii, so the existing framing and camera still fit. Skip
       // frameModel() to keep the user's view.
       this.disposeCurrentModel();
-      this.loadedMii = { bytes, ffl };
+      this.loadedMii = { bytes, ffl, accessories };
       this.installModel(built.charModel, built.attached, target);
     });
   }
@@ -266,9 +272,17 @@ export class AvatarScene {
     miiBytes: Uint8Array,
     ffl: FFLContext,
     style: ShadingStyle,
+    accessories: MiiAccessories | null,
   ): Promise<{ charModel: CharModel; attached: AttachedBody }> {
     const materials = await loadShadingMaterials(style);
-    const charModel = await createCharModel(ffl, miiBytes, this.renderer, materials);
+    const charModel = await createCharModel(
+      ffl,
+      miiBytes,
+      this.renderer,
+      materials,
+      [],
+      accessories,
+    );
     try {
       // Attach a scaled body; the head is parented onto its neck bone, so the
       // body's root is what gets added to the scene and framed.

@@ -1,6 +1,8 @@
 import type * as THREE from "three";
 import type { CharModel, FFL as FFLContext } from "ffl.js";
 import type { ShadingMaterials } from "./shadingStyle";
+import type { MiiAccessories } from "./miiData";
+import { attachAccessories, modelFlagForAccessories } from "./accessories";
 
 export type { FFLContext };
 
@@ -60,8 +62,9 @@ export async function createCharModel(
   renderer: THREE.WebGLRenderer,
   materials: ShadingMaterials,
   extraExpressions: readonly number[] = [],
+  accessories: MiiAccessories | null = null,
 ): Promise<CharModel> {
-  const { CharModel, FFLCharModelDescDefault, makeExpressionFlag } =
+  const { CharModel, FFLCharModelDescDefault, FFLModelFlag, makeExpressionFlag } =
     await import("ffl.js");
 
   const standardExpressions = Array.from(
@@ -70,6 +73,8 @@ export async function createCharModel(
   );
   const desc = {
     ...FFLCharModelDescDefault,
+    // Hats need FFL's flattened hat hair; full-head coverings drop the hair.
+    modelFlag: modelFlagForAccessories(accessories, FFLModelFlag),
     allExpressionFlag: makeExpressionFlag([
       ...standardExpressions,
       ...extraExpressions,
@@ -80,6 +85,7 @@ export async function createCharModel(
   // with a different material than the meshes (needed for the 3DS/Wii styles).
   const charModel = new CharModel(ffl, miiBytes, desc, materials.material);
   charModel.initTextures(renderer, materials.textureMaterial);
+  await attachAccessories(charModel, accessories);
   return charModel;
 }
 

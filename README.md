@@ -5,7 +5,7 @@
 
 
 
-> - Mii Creator (mii.nxw.pw) custom features do not work with MiiTuber.
+> - Mii Creator (mii.nxw.pw) custom features mostly do not work with MiiTuber. Hats from older `.miic` files are the exception.
 > - macOS downloads unsigned, see instructions below
 
 MiiTuber is a free, open-source desktop app that turns Mii files into a live 3D VTuber for OBS.
@@ -46,7 +46,7 @@ Then import the file in MiiTuber and it's saved to your library.
 - `.ffsd` / `.cfsd`: Wii U / 3DS Miis (the most common and best-supported format)
 - `.mii`, `.miigx`, `.mae`, `.rcd`, `.rsd`: original Wii Miis
 - Mii Studio data from Nintendo's [Mii Studio](https://studio.mii.nintendo.com) site
-- Older `.miic` files from early Mii Creator versions (current `.miic` exports are **not** supported; export as `.ffsd` instead)
+- Older `.miic` files from early Mii Creator versions, including their custom hats (current `.miic` exports are **not** supported; export as `.ffsd` instead)
 
 </details>
 
