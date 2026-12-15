@@ -506,29 +506,28 @@
       <!-- First-run gate: AFLResHigh_2_3.dat is required before anything can
            render, so this blocks the library until the user supplies it. No
            close/cancel: it is mandatory. -->
-      <div class="modal-scrim" id="resource-gate" hidden>
-        <div class="modal modal--resource-gate" role="dialog" aria-modal="true" aria-labelledby="resource-gate-title">
-          <div class="modal__header">
-            <h2 id="resource-gate-title">One-time setup: add the Mii resource file</h2>
-          </div>
-          <div class="modal__body">
-            <p>
-              MiiTuber renders Miis with Nintendo's official Mii resource file,
-              <strong>AFLResHigh_2_3.dat</strong>. It can't be bundled for
-              copyright reasons, so add it once and you're set.
-            </p>
-            <ol class="resource-gate__steps">
-              <li>Download the Miitomo archive from the Internet Archive (the link is in the README on our GitHub page).</li>
-              <li>Unzip it to get <strong>AFLResHigh_2_3.dat</strong>.</li>
-              <li>Click below and select that file.</li>
-            </ol>
-            <p class="resource-gate__hint hint">Already have it from another Mii app (also named <code>FFLResHigh.dat</code>)? That works too.</p>
-          </div>
-          <div class="modal__footer">
-            <button class="btn btn--primary" id="resource-gate-pick" type="button">Choose file&hellip;</button>
-          </div>
+      <dialog class="modal modal--resource-gate" id="resource-gate" aria-labelledby="resource-gate-title">
+        <div class="modal__header">
+          <h2 id="resource-gate-title">One-time setup: add the Mii resource file</h2>
         </div>
-      </div>
+        <div class="modal__body">
+          <p>MiiTuber saves a local copy of the models and textures it needs to render Miis.</p>
+          <ol class="resource-gate__steps">
+            <li>Open the setup guide and download the Miitomo ZIP from the Internet Archive.</li>
+            <li>Extract the ZIP to a folder.</li>
+            <li>Choose <strong>AFLResHigh_2_3.dat</strong> from that folder.</li>
+          </ol>
+          <p class="hint">Already have FFLResHigh.dat from another Mii app? You can choose it now.</p>
+          <p id="resource-gate-fallback" hidden>Copy this link into your browser:
+            <a href="https://github.com/njiedev/miituber#one-time-setup-the-mii-resource-file" target="_blank" rel="noopener noreferrer">https://github.com/njiedev/miituber#one-time-setup-the-mii-resource-file</a>
+          </p>
+          <p id="resource-gate-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="modal__footer">
+          <button class="btn" id="resource-gate-guide" type="button">Open setup guide</button>
+          <button class="btn btn--primary" id="resource-gate-pick" type="button" autofocus>Choose file&hellip;</button>
+        </div>
+      </dialog>
     </main>
     <div id="tour-root" class="tour-root" aria-hidden="true" hidden></div>
   </body>

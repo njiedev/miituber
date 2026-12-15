@@ -1,7 +1,5 @@
 import { normalizeBodyIntensity } from "./lib/upperBodyFollow";
-import { appDataDir, join } from "@tauri-apps/api/path";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { mkdir, readFile, writeFile } from "@tauri-apps/plugin-fs";
+import { loadFflContext } from "./lib/resourceSetup";
 import {
   averageBlendshapeSamples,
   ExpressionPipeline,
@@ -25,7 +23,7 @@ import {
 } from "./lib/autoBlink";
 import { LipSyncEnvelope, rootMeanSquare } from "./lib/lipSync";
 import { AvatarScene, type AvatarBackground } from "./lib/scene";
-import { ensureReady, type FFLContext } from "./lib/fflRenderer";
+import type { FFLContext } from "./lib/fflRenderer";
 import { normalizeMiiBytes, readMiiAccessories } from "./lib/miiData";
 import { renderMiiThumbnailDataUrl } from "./lib/miiThumbnail";
 import {
@@ -35,193 +33,19 @@ import {
   type AppErrorCode,
 } from "./lib/appDiagnostics";
 
-const FFL_RESOURCE_FILE_NAME = "AFLResHigh_2_3.dat";
-const FFL_RESOURCE_URL = "/AFLResHigh_2_3.dat";
-const FFL_WASM_URL = "/ffl-emscripten.wasm";
-const FFL_RESOURCE_MIN_BYTES = 1_000_000;
-const FFL_RESOURCE_MAX_BYTES = 16_000_000;
-
 let fflContextPromise: Promise<FFLContext> | null = null;
 
-async function getFflContext(): Promise<FFLContext> {
-  if (!fflContextPromise) {
-    fflContextPromise = (async () => {
-      const resource = await loadFflResource();
-      return ensureReady({ resource, wasmUrl: FFL_WASM_URL });
-    })().catch((error) => {
-      fflContextPromise = null;
-      throw error;
-    });
-  }
-  return fflContextPromise;
-}
-
-// Load the resource before import so the setup gate appears at startup.
-async function prewarmFflRenderer(): Promise<void> {
-  try {
-    await getFflContext();
-  } catch (error) {
-    console.error("[MiiTuber] FFL renderer warm-up failed", error);
-  }
-}
-
-async function loadFflResource(): Promise<ArrayBuffer> {
-  if (!isRunningInTauri()) {
-    return (await fetch(FFL_RESOURCE_URL)).arrayBuffer();
-  }
-
-  const installed = await tryReadInstalledFflResource();
-  if (installed) return toArrayBuffer(installed);
-
-  const publicResource = await tryFetchPublicFflResource();
-  if (publicResource) return publicResource;
-
-  return promptForFflResource();
+function getFflContext(): Promise<FFLContext> {
+  return fflContextPromise ??= loadFflContext(isRunningInTauri()).catch((error) => {
+    fflContextPromise = null;
+    throw error;
+  });
 }
 
 function isRunningInTauri(): boolean {
   return "__TAURI_INTERNALS__" in window;
 }
 
-async function tryReadInstalledFflResource(): Promise<Uint8Array | null> {
-  try {
-    const appDataPath = await fflResourceAppDataPath();
-    const bytes = await readFile(appDataPath);
-    validateFflResource(bytes);
-    console.info("[MiiTuber] loaded FFL resource from app data", {
-      path: appDataPath,
-      bytes: bytes.byteLength,
-    });
-    return bytes;
-  } catch (error) {
-    console.info("[MiiTuber] no usable app-data FFL resource found", { error });
-    return null;
-  }
-}
-
-async function tryFetchPublicFflResource(): Promise<ArrayBuffer | null> {
-  try {
-    const response = await fetch(FFL_RESOURCE_URL);
-    if (!response.ok) return null;
-
-    const bytes = await response.arrayBuffer();
-    validateFflResource(new Uint8Array(bytes));
-    console.info("[MiiTuber] loaded FFL resource from Vite public fallback", {
-      url: FFL_RESOURCE_URL,
-      bytes: bytes.byteLength,
-    });
-    return bytes;
-  } catch (error) {
-    console.info("[MiiTuber] no usable public FFL resource found", { error });
-    return null;
-  }
-}
-
-// The Mii resource file is a hard prerequisite: without AFLResHigh_2_3.dat the
-// app can't render anything, so a new user can't even add their first Mii (the
-// import flow renders a preview). When it is missing, the app shows a blocking,
-// non-dismissable first-run gate OVER the library — the user must supply the
-// file before they can reach anything else.
-async function promptForFflResource(): Promise<ArrayBuffer> {
-  showResourceGate();
-
-  while (true) {
-    await waitForResourceGatePick();
-
-    const selectedPath = await openDialog({
-      title: "Choose AFLResHigh_2_3.dat",
-      multiple: false,
-      directory: false,
-      filters: [
-        { name: "Mii resource file", extensions: ["dat"] },
-        { name: "All files", extensions: ["*"] },
-      ],
-    });
-
-    if (!selectedPath || Array.isArray(selectedPath)) {
-      // No file chosen — keep the gate up and let them try again.
-      continue;
-    }
-
-    try {
-      const bytes = await readFile(selectedPath);
-      validateFflResource(bytes);
-      await installFflResource(bytes);
-      hideResourceGate();
-      setStatus("Mii resource file saved. Starting renderer...", "success");
-      return toArrayBuffer(bytes);
-    } catch (error) {
-      // Invalid file — keep the gate up (text-only, no red error) and let them
-      // choose again. Render-surface errors surface on the workspace status.
-      console.warn("[MiiTuber] rejected Mii resource file", { error });
-    }
-  }
-}
-
-function showResourceGate(): void {
-  const gate = document.querySelector<HTMLElement>("#resource-gate");
-  if (gate) gate.hidden = false;
-}
-
-function hideResourceGate(): void {
-  const gate = document.querySelector<HTMLElement>("#resource-gate");
-  if (gate) gate.hidden = true;
-  const error = document.querySelector<HTMLElement>("#resource-gate-error");
-  if (error) error.hidden = true;
-}
-
-// Resolves when the user clicks the gate's "Choose file" button. Re-enables the
-// button on each loop and disables it while the OS file dialog is open so a
-// double-click can't stack dialogs.
-async function waitForResourceGatePick(): Promise<void> {
-  const button =
-    document.querySelector<HTMLButtonElement>("#resource-gate-pick");
-  if (!button) return;
-  button.disabled = false;
-  await new Promise<void>((resolve) => {
-    button.addEventListener("click", () => resolve(), { once: true });
-  });
-  button.disabled = true;
-}
-
-async function installFflResource(bytes: Uint8Array) {
-  const appDataPath = await appDataDir();
-  await mkdir(appDataPath, { recursive: true });
-
-  const resourcePath = await fflResourceAppDataPath();
-  await writeFile(resourcePath, bytes);
-  console.info("[MiiTuber] installed FFL resource into app data", {
-    path: resourcePath,
-    bytes: bytes.byteLength,
-  });
-}
-
-async function fflResourceAppDataPath(): Promise<string> {
-  return join(await appDataDir(), FFL_RESOURCE_FILE_NAME);
-}
-
-function validateFflResource(bytes: Uint8Array) {
-  if (bytes.byteLength < FFL_RESOURCE_MIN_BYTES) {
-    throw new Error("the file is too small.");
-  }
-
-  if (bytes.byteLength > FFL_RESOURCE_MAX_BYTES) {
-    throw new Error("the file is much larger than expected.");
-  }
-
-  const hasFfraHeader =
-    bytes[0] === 0x46 && bytes[1] === 0x46 && bytes[2] === 0x52 && bytes[3] === 0x41;
-  if (!hasFfraHeader) {
-    throw new Error("it does not start with the expected FFRA resource header.");
-  }
-}
-
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
-}
 import {
   FFLExpression,
   type BlendshapeCategory,
@@ -775,9 +599,11 @@ async function initializeMainWindow() {
   // Warm the renderer first: on first run this raises the blocking resource
   // gate. The library tour starts only after the resource is present, keeping
   // the tour from appearing behind the gate.
-  void prewarmFflRenderer().then(() => {
+  void getFflContext().then(() => {
     rendererPrewarmFinished = true;
     startTourIfNeeded("library");
+  }).catch((error) => {
+    console.error("[MiiTuber] FFL renderer warm-up failed", error);
   });
 }
 
@@ -2034,7 +1860,7 @@ function startTourIfNeeded(chapterId: TourChapterId) {
 }
 
 function startTour(chapterId: TourChapterId) {
-  if (!tourRootEl) return;
+  if (!rendererPrewarmFinished || !tourRootEl) return;
 
   endActiveTour();
   errorSpeaker?.dismiss();

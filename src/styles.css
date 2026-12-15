@@ -1109,27 +1109,61 @@ select {
   }
 }
 
-/* First-run resource gate: a hard, non-dismissable block over the library.
-   Sits above every other modal and the tour, with a heavier scrim. */
-#resource-gate {
-  z-index: 500;
+#resource-gate::backdrop {
   background: rgba(12, 18, 26, 0.6);
 }
 
+#resource-gate:not([open]) {
+  display: none;
+}
+
 .modal--resource-gate {
-  width: min(440px, 100%);
+  width: min(440px, 100% - 24px);
+  max-height: calc(100% - 24px);
+  color: var(--text);
+  padding: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.modal--resource-gate .modal__body {
+  overflow: visible;
+  gap: 0;
+}
+
+.modal--resource-gate p {
+  margin: 0;
+}
+
+.modal--resource-gate .modal__footer {
+  flex-wrap: wrap;
 }
 
 .resource-gate__steps {
   margin: 0;
-  padding-left: 1.2rem;
+  padding-left: 1.4rem;
   display: grid;
   gap: 6px;
-  font-size: 0.9rem;
 }
 
-.resource-gate__hint {
-  margin: 0;
+#resource-gate-fallback a {
+  color: var(--accent);
+  user-select: all;
+}
+
+#resource-gate-status {
+  color: var(--error);
+}
+
+.modal--resource-gate .modal__body > :not(:first-child):not(:empty) {
+  margin-top: 10px;
+}
+
+@media (max-width: 360px) {
+  .modal--resource-gate .btn {
+    padding-inline: 8px;
+  }
 }
 
 .import-preview {
