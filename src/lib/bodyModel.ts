@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { creatorColor } from "./creatorColor";
+import type { MiiAccessories } from "./miiData";
 import type { CharModel } from "ffl.js";
 import type { BodyModel } from "ffl.js/helpers/BodyUtilities.js";
 import { needsColorInfo, type ShadingMaterials } from "./shadingStyle";
@@ -40,6 +42,7 @@ export async function attachBodyToCharModel(
   charModel: CharModel,
   materials: ShadingMaterials,
   loader?: GLTFLoader,
+  cosmetics?: MiiAccessories | null,
 ): Promise<AttachedBody> {
   const [
     {
@@ -83,11 +86,13 @@ export async function attachBodyToCharModel(
     scaleDesc: detectModelDesc(model),
   };
 
-  const pantsColor = pantsColors[PantsColor.GrayNormal].clone();
+  const pantsColor = cosmetics?.pants === undefined
+    ? pantsColors[PantsColor.GrayNormal].clone()
+    : creatorColor(cosmetics.pants);
   prepareBodyForCharModel(
     body,
     materials.material,
-    charModel.favoriteColor,
+    cosmetics?.shirt === undefined ? charModel.favoriteColor : creatorColor(cosmetics.shirt),
     charModel.getBodyScale(),
     pantsColor,
   );

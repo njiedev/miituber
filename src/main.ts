@@ -24,7 +24,7 @@ import {
 import { LipSyncEnvelope, rootMeanSquare } from "./lib/lipSync";
 import { AvatarScene, type AvatarBackground } from "./lib/scene";
 import type { FFLContext } from "./lib/fflRenderer";
-import { normalizeMiiBytes, readMiiAccessories } from "./lib/miiData";
+import { parseMiiImport, UnsupportedMiiFormatError } from "./lib/miiData";
 import { renderMiiThumbnailDataUrl } from "./lib/miiThumbnail";
 import {
   friendlyErrorMessage,
@@ -2245,20 +2245,18 @@ async function handleImportFile() {
   if (!file) return;
 
   pendingImport = null;
+  renderImportPreview(null);
   if (importSaveButton) importSaveButton.disabled = true;
   setImportStatus("Rendering a preview...");
 
   try {
     const buffer = await file.arrayBuffer();
     const fileBytes = new Uint8Array(buffer);
-    // Validates the format (throws for unsupported files) before saving.
-    normalizeMiiBytes(fileBytes);
-    // Keep the file's own bytes: legacy .miic custom items (hats) live past
-    // the 96-byte Mii data and are re-read every time the avatar renders.
-    const bytes = Array.from(fileBytes);
+    const parsed = parseMiiImport(fileBytes, file.name);
+    const bytes = Array.from(parsed.originalBytes);
     let thumbnailDataUrl: string | null = null;
     try {
-      thumbnailDataUrl = await renderMiiThumbnail(fileBytes);
+      thumbnailDataUrl = await renderMiiThumbnail(parsed);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.warn("[MiiTuber] thumbnail render failed during import", {
@@ -2270,6 +2268,7 @@ async function handleImportFile() {
       throw error;
     }
 
+    if (fileInput?.files?.[0] !== file) return;
     pendingImport = { bytes, thumbnailDataUrl };
     renderImportPreview(thumbnailDataUrl);
     const defaultName = file.name.replace(/\.[^.]+$/, "");
@@ -2278,12 +2277,17 @@ async function handleImportFile() {
       importNameInput.value = sanitizeName(defaultName);
     }
     if (importSaveButton) importSaveButton.disabled = false;
-    if (thumbnailDataUrl) {
+    if (parsed.omitted.length) {
+      const details = parsed.omitted.join(", ");
+      setImportStatus(`MiiTuber keeps the original file but cannot display these details (${details}).`);
+    } else if (thumbnailDataUrl) {
       setImportStatus("Looks good. Name it and save.", "success");
     }
   } catch (error) {
+    if (fileInput?.files?.[0] !== file) return;
     pendingImport = null;
-    setImportStatus(userFacingError("AVATAR_FILE_INVALID", error), "error");
+    setImportStatus(error instanceof UnsupportedMiiFormatError
+      ? error.message : userFacingError("AVATAR_FILE_INVALID", error), "error");
   }
 }
 
@@ -2344,7 +2348,7 @@ async function selectAvatar(id: string) {
 
 async function backfillThumbnail(id: string, bytes: number[]) {
   try {
-    const dataUrl = await renderMiiThumbnail(new Uint8Array(bytes));
+    const dataUrl = await renderMiiThumbnail(parseMiiImport(new Uint8Array(bytes)));
     setAvatarThumbnail(getLibraryStorage(), id, dataUrl);
   } catch (error) {
     console.warn("[MiiTuber] thumbnail backfill failed", { error });
@@ -2352,12 +2356,12 @@ async function backfillThumbnail(id: string, bytes: number[]) {
 }
 
 /** Render a library thumbnail from a Mii file's raw bytes. */
-async function renderMiiThumbnail(fileBytes: Uint8Array): Promise<string> {
+async function renderMiiThumbnail(parsed: ReturnType<typeof parseMiiImport>): Promise<string> {
   const ffl = await getFflContext();
   return renderMiiThumbnailDataUrl(
     ffl,
-    normalizeMiiBytes(fileBytes),
-    readMiiAccessories(fileBytes),
+    parsed.renderBytes,
+    parsed.accessories,
   );
 }
 
@@ -2365,10 +2369,11 @@ async function renderAvatarBytes(miiBytes: number[], name: string) {
   try {
     const ffl = await getFflContext();
     setStatus("Rendering with in-process FFL.js...");
+    const parsed = parseMiiImport(new Uint8Array(miiBytes));
     const loadResult = await avatarScene.loadModelFromMiiBytes(
-      normalizeMiiBytes(new Uint8Array(miiBytes)),
+      parsed.renderBytes,
       ffl,
-      readMiiAccessories(new Uint8Array(miiBytes)),
+      parsed.accessories,
     );
     const expressionIndex = applyExpressionPose(FFLExpression.Normal, {
       pitch: 0,

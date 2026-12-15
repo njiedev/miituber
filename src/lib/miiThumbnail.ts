@@ -47,7 +47,7 @@ export async function renderMiiThumbnailDataUrl(
     // style instead of whatever style was active when they were rendered.
     const materials = await loadShadingMaterials(DEFAULT_SHADING_STYLE);
     charModel = await createCharModel(ffl, miiBytes, renderer, materials, [], accessories);
-    attachedBody = await attachBodyToCharModel(charModel, materials);
+    attachedBody = await attachBodyToCharModel(charModel, materials, undefined, accessories);
 
     const scene = new THREE.Scene();
     scene.background = null;
@@ -62,10 +62,17 @@ export async function renderMiiThumbnailDataUrl(
     settlingCamera.lookAt(0, 10, 0);
     renderer.render(scene, settlingCamera);
 
-    renderer.render(
-      scene,
-      createThumbnailCamera(attachedBody.body),
-    );
+    const camera = createThumbnailCamera(attachedBody.body);
+    if (accessories?.hatType) {
+      // Tall and wide hats can extend outside the standard face portrait.
+      camera.updateMatrixWorld();
+      const bounds = new THREE.Box3().setFromObject(charModel.meshes, true)
+        .applyMatrix4(camera.matrixWorldInverse);
+      const extent = Math.max(bounds.max.y, -bounds.min.x, bounds.max.x);
+      const distance = extent / (0.94 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      camera.translateZ(Math.max(0, distance + bounds.max.z));
+    }
+    renderer.render(scene, camera);
     return canvas.toDataURL("image/png");
   } finally {
     charModel?.dispose();

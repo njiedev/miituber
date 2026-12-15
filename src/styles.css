@@ -88,7 +88,19 @@ select {
   letter-spacing: 0.01em;
 }
 
+.appbar-left {
+  min-width: 0;
+}
+
+.appbar-right,
+#back-to-library {
+  flex-shrink: 0;
+}
+
 .avatar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-soft);
   font-size: 0.85rem;
 }
@@ -133,6 +145,41 @@ select {
 
 .mode-library .workspace-only {
   display: none !important;
+}
+
+@media (max-width: 620px) {
+  .mode-workspace .app-name,
+  .mode-workspace .avatar-name {
+    display: none;
+  }
+
+  .mode-workspace .appbar,
+  .appbar-right {
+    gap: 4px;
+  }
+
+  .mode-workspace .appbar {
+    padding: 6px;
+  }
+
+  .appbar .tbtn:not(.tour-replay-button) {
+    padding-inline: 6px;
+    font-size: 0.8rem;
+  }
+
+  .side-rail {
+    inset: 6px 6px auto;
+    width: auto;
+    flex-direction: row;
+    justify-content: space-evenly;
+    padding: 3px;
+    gap: 0;
+  }
+
+  .rail-item {
+    padding: 7px 2px;
+    font-size: 0.78rem;
+  }
 }
 
 /* ---- Buttons ---- */

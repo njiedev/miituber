@@ -399,12 +399,12 @@
             </div>
             <button class="btn" id="import-pick" type="button">Choose file&hellip;</button>
             <input id="mii-file" type="file" accept=".ffsd,.charinfo,.miic,.bin,.dat" />
-            <span class="hint">.ffsd, Switch .charinfo, Wii, or Mii Studio data (legacy .miic only)</span>
+            <span class="hint">.miic, .ffsd, Switch .charinfo, Wii, or Mii Studio data</span>
             <label class="field">
               Name
               <input id="import-name" type="text" placeholder="Avatar name" disabled />
             </label>
-            <p id="import-status" data-tone="idle"></p>
+            <p id="import-status" aria-live="polite" data-tone="idle"></p>
           </div>
           <div class="modal__footer">
             <button class="btn btn--primary" id="import-save" type="button" disabled>Save Avatar</button>

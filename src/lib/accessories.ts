@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { creatorColor } from "./creatorColor";
 import type { CharModel } from "ffl.js";
 import { createBodyModelLoader } from "./bodyModel";
 import type { MiiAccessories } from "./miiData";
@@ -77,7 +78,9 @@ export async function attachAccessories(
     return;
   }
 
-  const tint = favoriteColorOf(charModel, accessories.hatColor);
+  const tint = accessories.hatCommonColor === undefined
+    ? favoriteColorOf(charModel, accessories.hatColor)
+    : creatorColor(accessories.hatCommonColor);
   const root = new THREE.Group();
   root.name = ACCESSORY_ROOT_NAME;
   root.position.copy(charModel.partsTransform.hatTranslate);

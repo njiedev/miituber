@@ -5,7 +5,7 @@
 
 
 
-> - Mii Creator (mii.nxw.pw) custom features mostly do not work with MiiTuber. Hats from older `.miic` files are the exception.
+> - Mii Creator imports support extended colors, face paint and nine hats. The preview lists omitted effects such as custom outfits. See [Creator compatibility](MIIC.md).
 > - macOS downloads unsigned, see instructions below
 
 MiiTuber is a free, open-source desktop app that turns Mii files into a live 3D VTuber for OBS.
@@ -34,7 +34,7 @@ Miis are rendered using Nintendo's official Mii models and textures, which come 
 
 MiiTuber comes with a sample Mii so you can try everything right away. To use *your* Mii, you need it as a small data file. Pick whichever applies to you:
 
-- **Make one from scratch** with [Mii Creator](https://mii.nxw.pw), a free web Mii editor (joining [their Discord](https://discord.gg/miicreator) is required to use it). Build your Mii, then export it as an **FFSD (`.ffsd`) file**, the format MiiTuber reads. Don't use the `.miic` export; MiiTuber can't open those.
+- **Make one from scratch** with [Mii Creator](https://mii.nxw.pw), a free web Mii editor (joining [their Discord](https://discord.gg/miicreator) is required to use it). Export a **.miic** file to keep Creator colors and cosmetics. If your version is unsupported, export **.ffsd** instead.
 - **Had a Wii U or 3DS back in the day?** If you remember your Nintendo Network ID, [mii-unsecure.ariankordi.net](https://mii-unsecure.ariankordi.net) has an archive of those Miis. Type your NNID and click **Download .ffsd**. (It's a free community site, so it's occasionally down.)
 - **Just want a ready-made Mii?** [MiiDataFiles](https://github.com/HEYimHeroic/MiiDataFiles) has thousands of Miis from the community Mii Library, downloadable as files MiiTuber can open.
 
@@ -46,7 +46,7 @@ Then import the file in MiiTuber and it's saved to your library.
 - `.ffsd` / `.cfsd`: Wii U / 3DS Miis (the most common and best-supported format)
 - `.mii`, `.miigx`, `.mae`, `.rcd`, `.rsd`: original Wii Miis
 - Mii Studio data from Nintendo's [Mii Studio](https://studio.mii.nintendo.com) site
-- Older `.miic` files from early Mii Creator versions, including their custom hats (current `.miic` exports are **not** supported; export as `.ffsd` instead)
+- Mii Creator `.miic` files (legacy, 128-byte v4, and [selected later formats](MIIC.md))
 
 </details>
 

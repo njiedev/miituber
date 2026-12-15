@@ -286,7 +286,7 @@ export class AvatarScene {
     try {
       // Attach a scaled body; the head is parented onto its neck bone, so the
       // body's root is what gets added to the scene and framed.
-      const attached = await attachBodyToCharModel(charModel, materials);
+      const attached = await attachBodyToCharModel(charModel, materials, undefined, accessories);
       return { charModel, attached };
     } catch (error) {
       charModel.dispose();
@@ -311,6 +311,17 @@ export class AvatarScene {
       ? new UpperBodyFollow(chest, headBone, this.headRoot)
       : null;
     this.disposeBodyModelFn = attached.disposeBodyModel;
+    // A hidden skinned mesh skips Three's skeleton update. Settle FFL's
+    // neck attachment once even on head-only reloads and shader changes.
+    if (!this.bodyVisible) {
+      this.currentModel.updateMatrixWorld(true);
+      const skeletons = new Set<THREE.Skeleton>();
+      this.currentModel.traverse((child) => {
+        const mesh = child as THREE.SkinnedMesh;
+        if (mesh.isSkinnedMesh) skeletons.add(mesh.skeleton);
+      });
+      for (const skeleton of skeletons) skeleton.update();
+    }
     this.applyBodyVisibility();
 
     let meshCount = 0;

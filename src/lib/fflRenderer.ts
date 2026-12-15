@@ -1,3 +1,4 @@
+import { creatorColor } from "./creatorColor";
 import type * as THREE from "three";
 import type { CharModel, FFL as FFLContext } from "ffl.js";
 import type { ShadingMaterials } from "./shadingStyle";
@@ -64,7 +65,7 @@ export async function createCharModel(
   extraExpressions: readonly number[] = [],
   accessories: MiiAccessories | null = null,
 ): Promise<CharModel> {
-  const { CharModel, FFLCharModelDescDefault, FFLModelFlag, makeExpressionFlag } =
+  const { CharModel, FFLCharModelDescDefault, FFLModelFlag, FFLModulateType, makeExpressionFlag } =
     await import("ffl.js");
 
   const standardExpressions = Array.from(
@@ -84,7 +85,38 @@ export async function createCharModel(
   // Skip the constructor's renderer argument so the face textures can be drawn
   // with a different material than the meshes (needed for the 3DS/Wii styles).
   const charModel = new CharModel(ffl, miiBytes, desc, materials.material);
-  charModel.initTextures(renderer, materials.textureMaterial);
+  if (accessories?.facePaint !== undefined) {
+    // FFL bakes makeup over this background. The untextured skin meshes
+    // also need the same tint, including the nose and exposed forehead.
+    const paint = creatorColor(accessories.facePaint);
+    charModel.facelineColor.copy(paint);
+    const { SHAPE_FACELINE, SHAPE_NOSE, SHAPE_FOREHEAD } = FFLModulateType;
+    for (const child of charModel.meshes.children) {
+      const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      if ([SHAPE_FACELINE, SHAPE_NOSE, SHAPE_FOREHEAD].includes(mesh.geometry.userData.modulateType)) {
+        mesh.material.color = paint.clone();
+      }
+    }
+  }
+  let textureMaterial = materials.textureMaterial;
+  if (accessories?.rightEye !== undefined) {
+    const iris = creatorColor(accessories.rightEye);
+    // FFL renders each eye as a separate quad in mask coordinates. The
+    // character's right eye is on the left, and blue encodes the iris.
+    textureMaterial = class extends materials.textureMaterial {
+      onBeforeRender(...args: Parameters<THREE.Material["onBeforeRender"]>) {
+        super.onBeforeRender(...args);
+        const geometry = args[3];
+        if (geometry.userData.modulateType !== FFLModulateType.EYE) return;
+        geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        if (box && box.min.x + box.max.x < 0 && "colorB" in this) {
+          this.colorB = iris;
+        }
+      }
+    };
+  }
+  charModel.initTextures(renderer, textureMaterial);
   await attachAccessories(charModel, accessories);
   return charModel;
 }
