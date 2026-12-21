@@ -1,3 +1,5 @@
+import { useCreatorGhost } from "./creatorGhost";
+import { hatInfo } from "./accessories";
 import * as THREE from "three";
 import type { CharModel } from "ffl.js";
 import { createCharModel, type FFLContext } from "./fflRenderer";
@@ -7,7 +9,7 @@ import {
   getFaceCamera,
   type BodyModel,
 } from "ffl.js/helpers/BodyUtilities.js";
-import { attachBodyToCharModel, type AttachedBody } from "./bodyModel";
+import { attachBodyToCharModel, type BodyStyle, type AttachedBody } from "./bodyModel";
 import { DEFAULT_SHADING_STYLE, loadShadingMaterials } from "./shadingStyle";
 
 /**
@@ -21,6 +23,8 @@ export async function renderMiiThumbnailDataUrl(
   ffl: FFLContext,
   miiBytes: Uint8Array,
   accessories: MiiAccessories | null = null,
+  bodyStyle: BodyStyle = "stock",
+  shading = DEFAULT_SHADING_STYLE,
 ): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = THUMBNAIL_SIZE;
@@ -43,11 +47,9 @@ export async function renderMiiThumbnailDataUrl(
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.setClearColor(0x000000, 0);
 
-    // Thumbnails are cached in the library, so they always use the default
-    // style instead of whatever style was active when they were rendered.
-    const materials = await loadShadingMaterials(DEFAULT_SHADING_STYLE);
+    const materials = await loadShadingMaterials(shading, useCreatorGhost(accessories));
     charModel = await createCharModel(ffl, miiBytes, renderer, materials, [], accessories);
-    attachedBody = await attachBodyToCharModel(charModel, materials, undefined, accessories);
+    attachedBody = await attachBodyToCharModel(charModel, materials, undefined, accessories, bodyStyle);
 
     const scene = new THREE.Scene();
     scene.background = null;
@@ -63,7 +65,7 @@ export async function renderMiiThumbnailDataUrl(
     renderer.render(scene, settlingCamera);
 
     const camera = createThumbnailCamera(attachedBody.body);
-    if (accessories?.hatType) {
+    if (accessories && hatInfo(accessories)) {
       // Tall and wide hats can extend outside the standard face portrait.
       camera.updateMatrixWorld();
       const bounds = new THREE.Box3().setFromObject(charModel.meshes, true)
@@ -81,6 +83,7 @@ export async function renderMiiThumbnailDataUrl(
       attachedBody.body.mixer.uncacheRoot(attachedBody.body.model);
     }
     renderer.dispose();
+    renderer.forceContextLoss();
   }
 }
 

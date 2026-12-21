@@ -1,7 +1,7 @@
 import type { MaterialConstructor } from "ffl.js";
 
-/** Lighting styles reproduced by the shader materials bundled with FFL.js. */
-export const SHADING_STYLES = ["wiiu", "switch", "miitomo", "3ds", "wii"] as const;
+/** Selectable lighting styles. */
+export const SHADING_STYLES = ["wiiu", "switch", "miitomo", "3ds", "wii", "toon"] as const;
 
 export type ShadingStyle = (typeof SHADING_STYLES)[number];
 
@@ -12,8 +12,10 @@ export function isShadingStyle(value: unknown): value is ShadingStyle {
 }
 
 export type ShadingMaterials = {
+  ghost?: boolean;
   /** Material used for the head and body meshes. */
   material: MaterialConstructor;
+  toon?: typeof import("./toonHead");
   /**
    * Material used to draw the face/faceline render textures. The 3DS and Wii
    * shaders have no modulateMode, so they can't draw these textures. The Wii U
@@ -24,20 +26,29 @@ export type ShadingMaterials = {
 
 /** Lazy-load the material classes for a style, matching how FFL.js is loaded. */
 export async function loadShadingMaterials(
-  style: ShadingStyle,
+  style: ShadingStyle, ghost = false,
 ): Promise<ShadingMaterials> {
+  if (ghost) style = "miitomo";
   const { default: FFLShaderMaterial } = await import(
     "ffl.js/materials/FFLShaderMaterial.js"
   );
+  if (style === "toon") {
+    return {
+      material: FFLShaderMaterial,
+      textureMaterial: FFLShaderMaterial,
+      toon: await import("./toonHead"),
+    };
+  }
   const material = await loadStyleMaterial(style, FFLShaderMaterial);
   return {
     material,
-    textureMaterial: supportsFflTextures(material) ? material : FFLShaderMaterial,
+    ghost,
+    textureMaterial: !ghost && supportsFflTextures(material) ? material : FFLShaderMaterial,
   };
 }
 
 async function loadStyleMaterial(
-  style: ShadingStyle,
+  style: Exclude<ShadingStyle, "toon">,
   fflShaderMaterial: MaterialConstructor,
 ): Promise<MaterialConstructor> {
   switch (style) {

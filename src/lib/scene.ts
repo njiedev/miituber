@@ -1,3 +1,7 @@
+import { isBodyAccessoryPart } from "./bodyAccessories";
+import { useCreatorGhost } from "./creatorGhost";
+import { ArmMotion } from "./armMotion";
+import type { BodyStyle as Outfit } from "./bodyStyle";
 import * as THREE from "three";
 import { UpperBodyFollow, normalizeBodyIntensity } from "./upperBodyFollow";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -5,12 +9,14 @@ import type { CharModel } from "ffl.js";
 import type { BodyModel } from "ffl.js/helpers/BodyUtilities.js";
 import type { HeadRotation } from "./types";
 import { FFLExpression } from "./types";
-import { createCharModel, type FFLContext } from "./fflRenderer";
+import { emotions, parseLooks, type Emotion, type ExpressionLooks, type Look } from "./expressionLooks";
+import { createCharModel, replaceExpressionPair, type FFLContext } from "./fflRenderer";
 import type { MiiAccessories } from "./miiData";
 import {
   attachBodyToCharModel,
   computeVisualBox,
   type AttachedBody,
+  type BodyStyle,
 } from "./bodyModel";
 import {
   DEFAULT_SHADING_STYLE,
@@ -36,6 +42,7 @@ export type AvatarLoadResult = {
 };
 
 export type AvatarSceneCallbacks = {
+  onRig?: (style: BodyStyle, poses: string[]) => void;
   onRenderFps?: (fps: number) => void;
 };
 
@@ -69,12 +76,18 @@ export class AvatarScene {
   private headRoot: THREE.Object3D | null = null;
   /** Captured disposeModel() from BodyUtilities so sync teardown can use it. */
   private disposeBodyModelFn: ((model: THREE.Object3D) => void) | null = null;
+  private outfit: Outfit = "classic";
+  private wardrobe: AttachedBody["setBodyStyle"] | null = null;
   private bodyVisible = true;
+  private arms?: ArmMotion;
+  private idleSway = 0;
   private upperBodyFollowEnabled = false;
   private upperBodyFollow: UpperBodyFollow | null = null;
   private upperBodyIntensity = 100;
   private trackedYaw = 0;
   private lastPoseAt = performance.now();
+  private bodyStyle: BodyStyle = "stock";
+  private builtBodyStyle: BodyStyle = "stock";
   private shadingStyle: ShadingStyle = DEFAULT_SHADING_STYLE;
   /** Style the current model was built with; differs from shadingStyle while a rebuild is pending. */
   private builtShadingStyle: ShadingStyle | null = null;
@@ -83,6 +96,7 @@ export class AvatarScene {
     bytes: Uint8Array;
     ffl: FFLContext;
     accessories: MiiAccessories | null;
+    looks: ExpressionLooks;
   } | null = null;
   /** Model builds are async; chaining them keeps a style change from racing a load. */
   private modelTask: Promise<unknown> = Promise.resolve();
@@ -156,19 +170,15 @@ export class AvatarScene {
     miiBytes: Uint8Array,
     ffl: FFLContext,
     accessories: MiiAccessories | null = null,
+    looks: ExpressionLooks = {},
   ): Promise<AvatarLoadResult> {
     return this.enqueueModelTask(async () => {
       this.disposeCurrentModel();
       const style = this.shadingStyle;
-      const built = await this.buildModel(miiBytes, ffl, style, accessories);
-      this.loadedMii = { bytes: miiBytes, ffl, accessories };
+      const built = await this.buildModel(miiBytes, ffl, style, accessories, looks);
+      this.loadedMii = { bytes: miiBytes, ffl, accessories, looks };
       const meshCount = this.installModel(built.charModel, built.attached, style);
 
-      // Skinned meshes only get valid world transforms once rendered, and the
-      // bone-driven head pivot only settles onto the neck after a skeleton
-      // update — so add and render one frame BEFORE framing, or the fit box
-      // measures the bind pose with a mislocated head.
-      this.renderer.render(this.scene, this.camera);
       const framing = this.frameModel(built.attached.body.model);
       this.setExpression(0);
 
@@ -180,6 +190,11 @@ export class AvatarScene {
     });
   }
 
+  setBodyStyle(style: BodyStyle, force = false): Promise<void> {
+    this.bodyStyle = style;
+    return this.rebuildAppearance(force);
+  }
+
   /**
    * Switch the lighting style. A loaded model is rebuilt rather than having its
    * materials swapped in place: the face textures are drawn differently per
@@ -187,18 +202,40 @@ export class AvatarScene {
    */
   setShadingStyle(style: ShadingStyle): Promise<void> {
     this.shadingStyle = style;
+    return this.rebuildAppearance();
+  }
+
+  refreshLocalAssets() {
+    return this.rebuildAppearance(true);
+  }
+
+  private rebuildAppearance(force = false): Promise<void> {
     return this.enqueueModelTask(async () => {
       // Rapid changes queue several rebuilds; only the latest style matters.
       const target = this.shadingStyle;
-      if (!this.loadedMii || target === this.builtShadingStyle) return;
+      if (!this.loadedMii || (!force && target === this.builtShadingStyle && this.bodyStyle === this.builtBodyStyle)) return;
 
-      const { bytes, ffl, accessories } = this.loadedMii;
-      const built = await this.buildModel(bytes, ffl, target, accessories);
-      // Same Mii, so the existing framing and camera still fit. Skip
-      // frameModel() to keep the user's view.
+      const { bytes, ffl, accessories, looks } = this.loadedMii;
+      const built = await this.buildModel(bytes, ffl, target, accessories, looks);
+      const refit = (force || built.attached.bodyStyle !== this.builtBodyStyle) && !this.userAdjustedView;
       this.disposeCurrentModel();
-      this.loadedMii = { bytes, ffl, accessories };
+      this.loadedMii = { bytes, ffl, accessories, looks };
       this.installModel(built.charModel, built.attached, target);
+      if (refit) {
+        this.renderer.render(this.scene, this.camera);
+        this.frameModel(built.attached.body.model);
+      }
+    });
+  }
+
+  setLook(emotion: Emotion, look: Look) {
+    return this.enqueueModelTask(async () => {
+      if (!this.charModel || !this.loadedMii || !this.builtShadingStyle) {
+        throw new Error("No avatar loaded");
+      }
+      const materials = await loadShadingMaterials(this.builtShadingStyle, useCreatorGhost(this.loadedMii.accessories));
+      await replaceExpressionPair(this.charModel, this.loadedMii.ffl, this.renderer, materials, emotion, look, this.loadedMii.accessories);
+      this.loadedMii.looks = parseLooks({ ...this.loadedMii.looks, [emotion]: look });
     });
   }
 
@@ -217,6 +254,14 @@ export class AvatarScene {
     this.upperBodyIntensity = normalizeBodyIntensity(intensity);
   }
 
+  playGesture(name: string) {
+    return this.bodyVisible && this.arms?.play(name);
+  }
+
+  setIdleSway(enabled: number) {
+    this.idleSway = enabled;
+  }
+
   setUpperBodyFollow(enabled: boolean) {
     this.upperBodyFollowEnabled = enabled;
     this.applyHeadPose(0);
@@ -225,7 +270,10 @@ export class AvatarScene {
   private applyHeadPose(dt: number) {
     const rotation = this.headRotation ?? { pitch: 0, yaw: 0, roll: 0 };
     if (this.upperBodyFollow) {
-      this.upperBodyFollow.update(rotation, this.trackedYaw, this.upperBodyFollowEnabled && this.bodyVisible, dt, this.upperBodyIntensity);
+      this.upperBodyFollow.update(
+        rotation, this.trackedYaw, this.upperBodyFollowEnabled && this.bodyVisible,
+        dt, this.upperBodyIntensity, this.bodyVisible ? this.idleSway : 0,
+      );
       return;
     }
     // With a body attached, rotate only the head group (childed to the neck
@@ -256,10 +304,18 @@ export class AvatarScene {
     };
   }
 
+  setOutfit(style: Outfit) {
+    this.wardrobe?.(style);
+    this.outfit = style;
+    if (this.bodyModel) this.frameModel(this.bodyModel.model, true);
+  }
+
   setBodyVisible(visible: boolean) {
     this.bodyVisible = visible;
-    this.applyBodyVisibility();
+    if (!visible) this.arms?.reset();
     this.applyHeadPose(0);
+    this.applyBodyVisibility();
+    if (this.bodyModel) this.frameModel(this.bodyModel.model, true);
   }
 
   private enqueueModelTask<T>(task: () => Promise<T>): Promise<T> {
@@ -273,8 +329,10 @@ export class AvatarScene {
     ffl: FFLContext,
     style: ShadingStyle,
     accessories: MiiAccessories | null,
+    looks: ExpressionLooks,
   ): Promise<{ charModel: CharModel; attached: AttachedBody }> {
-    const materials = await loadShadingMaterials(style);
+    const bodyStyle = this.bodyStyle;
+    const materials = await loadShadingMaterials(style, useCreatorGhost(accessories));
     const charModel = await createCharModel(
       ffl,
       miiBytes,
@@ -284,9 +342,13 @@ export class AvatarScene {
       accessories,
     );
     try {
+      for (const emotion of emotions) {
+        const look = looks[emotion];
+        if (look) await replaceExpressionPair(charModel, ffl, this.renderer, materials, emotion, look, accessories);
+      }
       // Attach a scaled body; the head is parented onto its neck bone, so the
       // body's root is what gets added to the scene and framed.
-      const attached = await attachBodyToCharModel(charModel, materials, undefined, accessories);
+      const attached = await attachBodyToCharModel(charModel, materials, undefined, accessories, bodyStyle);
       return { charModel, attached };
     } catch (error) {
       charModel.dispose();
@@ -301,14 +363,23 @@ export class AvatarScene {
     style: ShadingStyle,
   ): number {
     this.charModel = charModel;
+    this.builtBodyStyle = attached.bodyStyle;
     this.builtShadingStyle = style;
+    this.wardrobe = attached.setBodyStyle;
+    try {
+      this.wardrobe(this.outfit);
+    } catch (error) {
+      console.warn("Using classic body on an incompatible rig", error);
+    }
     this.bodyModel = attached.body;
     this.currentModel = attached.body.model;
+    this.arms = new ArmMotion(attached.body.model, attached.body.animations);
+    this.callbacks.onRig?.(attached.bodyStyle, this.arms.poses);
     this.headRoot = attached.headRoot;
-    const chest = this.currentModel.getObjectByName("chest");
+    const chest = this.currentModel.getObjectByName("chest") ?? this.currentModel.getObjectByName("Spine_2") ?? this.currentModel.getObjectByName("bodyPs");
     const headBone = this.currentModel.getObjectByName(attached.body.scaleDesc.head);
     this.upperBodyFollow = chest && headBone
-      ? new UpperBodyFollow(chest, headBone, this.headRoot)
+      ? new UpperBodyFollow(chest, attached.bodyStyle === "miitomo" ? this.headRoot.parent! : headBone, this.headRoot)
       : null;
     this.disposeBodyModelFn = attached.disposeBodyModel;
     // A hidden skinned mesh skips Three's skeleton update. Settle FFL's
@@ -341,13 +412,17 @@ export class AvatarScene {
   private applyBodyVisibility() {
     if (!this.bodyModel) return;
 
+    // Keep the skinned meshes in Three's update pass. FFL positions the
+    // head on the scaled neck during Skeleton.update(), even in head-only mode.
     const headPivot = this.bodyModel.model.getObjectByName("head-pivot") ?? null;
     this.bodyModel.model.traverse((child) => {
+      if (isBodyAccessoryPart(child)) child.visible = this.bodyVisible;
       const mesh = child as THREE.SkinnedMesh;
       if (!mesh.isSkinnedMesh) return;
       if (headPivot && this.isDescendantOf(child, headPivot)) return;
 
-      mesh.visible = this.bodyVisible;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) material.visible = this.bodyVisible;
     });
   }
 
@@ -412,7 +487,7 @@ export class AvatarScene {
     if (this.hasFraming) this.applyFraming();
   }
 
-  private frameModel(model: THREE.Object3D) {
+  private frameModel(model: THREE.Object3D, preserveView = false) {
     // Frame by moving the camera, NOT by rescaling the model. The FFL body rig
     // is authored in a native ~100-unit space and the head is attached via the
     // skeleton's own world-matrix management (which assumes body world scale
@@ -420,11 +495,14 @@ export class AvatarScene {
     // giant head. Fitting via camera distance is scale-agnostic.
     model.rotation.set(0, 0, 0);
     const box = computeVisualBox(model);
+    // Update the rig first so the head has its scaled neck attachment, then
+    // exclude the hidden torso and legs from the camera bounds.
+    if (!this.bodyVisible && this.headRoot) box.setFromObject(this.headRoot, true);
     box.getCenter(this.modelCenter);
     box.getSize(this.modelSize);
     this.hasFraming = true;
     // A freshly loaded model always gets the fitted default view.
-    this.userAdjustedView = false;
+    if (!preserveView) this.userAdjustedView = false;
     this.applyFraming();
 
     return {
@@ -436,8 +514,8 @@ export class AvatarScene {
 
   /**
    * Position the camera to fit the cached model bounds in the current viewport.
-   * Fits BOTH axes — vertical straight from the camera FOV, horizontal via the
-   * aspect-derived horizontal FOV — and takes the larger distance, so the whole
+   * Fits BOTH axes â€” vertical straight from the camera FOV, horizontal via the
+   * aspect-derived horizontal FOV â€” and takes the larger distance, so the whole
    * body stays fully visible and centered whether the window is wide or tall.
    */
   private applyFraming() {
@@ -488,7 +566,10 @@ export class AvatarScene {
       this.builtShadingStyle = null;
       this.loadedMii = null;
       this.currentModel = null;
+      this.wardrobe = null;
       this.headRoot = null;
+      this.arms?.dispose();
+      this.arms = undefined;
       this.upperBodyFollow = null;
       this.disposeBodyModelFn = null;
       return;
@@ -497,7 +578,9 @@ export class AvatarScene {
 
   private animate = () => {
     const now = performance.now();
-    this.applyHeadPose(Math.min((now - this.lastPoseAt) / 1000, 0.1));
+    const dt = Math.min((now - this.lastPoseAt) / 1000, 0.1);
+    this.applyHeadPose(dt);
+    if (this.bodyVisible) this.arms?.update(dt);
     this.lastPoseAt = now;
     this.renderFrameCount += 1;
 

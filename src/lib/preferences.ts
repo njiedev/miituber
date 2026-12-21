@@ -1,10 +1,14 @@
 export const UPPER_BODY_INTENSITY_STORAGE_KEY = "miituber.upperBodyIntensity.v1";
 export const UPPER_BODY_FOLLOW_STORAGE_KEY = "miituber.upperBodyFollow.v1";
+export const IDLE_SWAY_STORAGE_KEY = "miituber.idleSwayStrength.v1";
+export const BODY_STYLE_STORAGE_KEY = "miituber.bodyStyle.v1";
+export const BODY_MODEL_STORAGE_KEY = "miituber.bodyModel.v1";
 export const BODY_VISIBLE_STORAGE_KEY = "miituber.bodyVisible.v1";
 export const BLINK_MODE_STORAGE_KEY = "miituber.blinkMode.v1";
 export const AUTO_BLINK_OPTIONS_STORAGE_KEY = "miituber.autoBlinkOptions.v1";
 export const MIRROR_TRACKING_STORAGE_KEY = "miituber.mirrorTracking.v1";
 export const SHOW_DEBUG_INFO_STORAGE_KEY = "miituber.showDebugInfo.v1";
+export const CREATOR_NATIVE_GEOMETRY_KEY = "miituber.creatorNativeGeometry.v1";
 export const SHADING_STYLE_STORAGE_KEY = "miituber.shadingStyle.v1";
 export const TRACKING_SOURCE_STORAGE_KEY = "miituber.trackingSource.v1";
 
