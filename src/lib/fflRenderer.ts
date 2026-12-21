@@ -111,7 +111,6 @@ export async function createCharModel(
     // FFL bakes makeup over this background. The untextured skin meshes
     // also need the same tint, including the nose and exposed forehead.
     const paint = creatorMaskColor(accessories.facePaint);
-    charModel.meshes.userData.skinBeforePaint = charModel.facelineColor.clone();
     charModel.facelineColor.copy(paint);
     const { SHAPE_FACELINE, SHAPE_NOSE, SHAPE_FOREHEAD } = FFLModulateType;
     for (const child of charModel.meshes.children) {

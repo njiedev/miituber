@@ -113,7 +113,8 @@ export async function attachBodyToCharModel(
     const colors = {
       shirt: shirtColor, pants: pantsColor,
       shoes: cosmetics?.shoes === undefined ? new THREE.Color(0xffffff) : creatorColor(cosmetics.shoes),
-      skin: materials.ghost ? charModel.facelineColor : charModel.meshes.userData.skinBeforePaint ?? charModel.facelineColor,
+      // Creator applies the selected face paint to exposed skin on the body too.
+      skin: charModel.facelineColor,
     };
     const layered = "modulateMode" in materials.material.prototype;
     const dyes = layered && cosmetics?.modernCreator
@@ -137,7 +138,7 @@ export async function attachBodyToCharModel(
     // A custom shirt needs neutral highlights, like the pants.
     const customShirt = cosmetics?.shirt !== undefined && needsColorInfo(materials.material);
     tint(rounded.shirt, shirtColor, customShirt ? 10 : 9);
-    tint(rounded.skin, charModel.meshes.userData.skinBeforePaint ?? charModel.facelineColor, 3);
+    tint(rounded.skin, charModel.facelineColor, 3);
     tint(rounded.shoes, creatorColor(cosmetics?.shoes ?? 8), 10);
     tint(rounded.pants, pantsColor, 10);
     const skeleton = rounded.shirt.skeleton;
