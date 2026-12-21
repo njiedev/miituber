@@ -24,8 +24,6 @@ export type FaceTrackerStartOptions = {
 export type FaceTrackerCallbacks = {
   onFrame: (frame: FaceTrackerFrame) => void;
   onError?: (error: unknown) => void;
-  onVideoReady?: (video: HTMLVideoElement) => void;
-  onVideoStopped?: () => void;
 };
 
 export class FaceTracker {
@@ -38,7 +36,6 @@ export class FaceTracker {
   private removeVisibilityListener: (() => void) | undefined;
   private lastFrameAt = 0;
   private lastDetectionAt = 0;
-  private onVideoStopped: (() => void) | undefined;
   private permissionPrimeAttempted = false;
 
   async start(
@@ -47,7 +44,6 @@ export class FaceTracker {
   ) {
     if (this.running) return;
     this.running = true;
-    this.onVideoStopped = callbacks.onVideoStopped;
 
     try {
       this.faceLandmarker ??= await createFaceLandmarker();
@@ -58,7 +54,6 @@ export class FaceTracker {
       this.video.playsInline = true;
       this.video.srcObject = this.stream;
       await this.video.play();
-      callbacks.onVideoReady?.(this.video);
     } catch (error) {
       this.stop();
       throw error;
@@ -149,13 +144,11 @@ export class FaceTracker {
     }
 
     if (this.video) {
-      this.onVideoStopped?.();
       this.video.pause();
       this.video.srcObject = null;
       this.video.remove();
     }
     this.video = null;
-    this.onVideoStopped = undefined;
 
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = null;
