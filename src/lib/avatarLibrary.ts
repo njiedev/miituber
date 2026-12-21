@@ -1,3 +1,5 @@
+import { parseLooks, type ExpressionLooks } from "./expressionLooks";
+
 export const LIBRARY_STORAGE_KEY = "miituber.library.v1";
 
 export type LibraryAvatar = {
@@ -5,13 +7,16 @@ export type LibraryAvatar = {
   name: string;
   bytes: number[];
   thumbnailDataUrl: string | null;
+  thumbnailStyle?: string;
   createdAt: number;
+  expressions?: ExpressionLooks;
 };
 
 export type NewAvatarInput = {
   name: string;
   bytes: number[];
   thumbnailDataUrl?: string | null;
+  thumbnailStyle?: string;
 };
 
 export interface StorageLike {
@@ -48,7 +53,10 @@ export function parseLibrary(raw: string | null): LibraryAvatar[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidAvatar);
+    return parsed.filter(isValidAvatar).map(avatar => {
+      if (avatar.expressions !== undefined) avatar.expressions = parseLooks(avatar.expressions);
+      return avatar;
+    });
   } catch {
     return [];
   }
@@ -92,6 +100,7 @@ export function createAvatar(input: NewAvatarInput): LibraryAvatar {
     name: sanitizeName(input.name),
     bytes: input.bytes,
     thumbnailDataUrl: input.thumbnailDataUrl ?? null,
+    thumbnailStyle: input.thumbnailStyle,
     createdAt: Date.now(),
   };
 }
@@ -128,13 +137,22 @@ export function renameAvatar(
   return avatars;
 }
 
+export function setAvatarExpressions(storage: StorageLike, id: string, expressions: ExpressionLooks) {
+  const avatars = readLibrary(storage);
+  const avatar = avatars.find(entry => entry.id === id);
+  if (!avatar) throw new Error("Avatar no longer exists");
+  avatar.expressions = parseLooks(expressions);
+  writeLibrary(storage, avatars);
+}
+
 export function setAvatarThumbnail(
   storage: StorageLike,
   id: string,
   thumbnailDataUrl: string | null,
+  thumbnailStyle?: string,
 ): LibraryAvatar[] {
   const avatars = readLibrary(storage).map((avatar) =>
-    avatar.id === id ? { ...avatar, thumbnailDataUrl } : avatar,
+    avatar.id === id ? { ...avatar, thumbnailDataUrl, thumbnailStyle } : avatar,
   );
   writeLibrary(storage, avatars);
   return avatars;

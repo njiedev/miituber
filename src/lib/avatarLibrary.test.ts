@@ -8,6 +8,7 @@ import {
   renameAvatar,
   sanitizeName,
   setAvatarThumbnail,
+  setAvatarExpressions,
   type StorageLike,
 } from "./avatarLibrary";
 
@@ -51,6 +52,31 @@ describe("avatar library", () => {
     expect(persisted[0].thumbnailDataUrl).toBe("data:image/png;base64,abc");
   });
 
+  it("keeps expression edits local to an avatar across rename and reset", () => {
+    const a = addAvatar(storage, { name: "A", bytes: [1] });
+    const b = addAvatar(storage, { name: "B", bytes: [1] });
+    const looks = { 4: { face: 2, eyeType: 0, eyeScale: 7 } } as const;
+    setAvatarExpressions(storage, a.id, looks);
+    renameAvatar(storage, a.id, "Edited");
+    expect(getAvatar(storage, a.id)?.expressions).toEqual(looks);
+    expect(getAvatar(storage, b.id)).toEqual(b);
+    setAvatarExpressions(storage, a.id, {});
+    expect(getAvatar(storage, a.id)?.expressions).toEqual({});
+  });
+
+  it("ignores corrupt overrides without dropping the avatar or accepting blink edits", () => {
+    const avatar = addAvatar(storage, { name: "A", bytes: [1] });
+    const expressions = {
+      0: { face: -1, eyeType: 60, eyeScale: 8 },
+      1: { face: 2, eyeType: 59, eyeScale: 0 },
+      2: { face: 5, eyeType: 1.5, eyeScale: "1" },
+      4: null,
+      5: { face: 1 },
+    };
+    storage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify([{ ...avatar, expressions }]));
+    expect(readLibrary(storage)).toEqual([{ ...avatar, expressions: { 1: expressions[1] } }]);
+  });
+
   it("rejects invalid byte arrays", () => {
     expect(() => addAvatar(storage, { name: "Bad", bytes: [] })).toThrow();
     expect(() =>
@@ -78,7 +104,8 @@ describe("avatar library", () => {
     const avatar = addAvatar(storage, { name: "A", bytes: [1] });
     expect(getAvatar(storage, avatar.id)?.thumbnailDataUrl).toBeNull();
 
-    setAvatarThumbnail(storage, avatar.id, "data:image/png;base64,zzz");
+    setAvatarThumbnail(storage, avatar.id, "data:image/png;base64,zzz", "miitomo/wiiu/true");
+    expect(getAvatar(storage, avatar.id)?.thumbnailStyle).toBe("miitomo/wiiu/true");
     expect(getAvatar(storage, avatar.id)?.thumbnailDataUrl).toBe(
       "data:image/png;base64,zzz",
     );
