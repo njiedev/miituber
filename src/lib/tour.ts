@@ -70,13 +70,14 @@ export const TOUR_CHAPTERS: Record<TourChapterId, TourChapter> = {
         id: "ws-rail",
         target: ".side-rail",
         emotion: "normal",
-        text: "This rail holds all your controls: avatar, tracking, microphone, scene, and advanced settings.",
+        text: "Pick a section on the left. Close the panel to give your Mii more room.",
       },
       {
         id: "ws-avatar",
         target: '.rail-item[data-menu="avatar"]',
         emotion: "normal",
-        text: "Avatar lets you change your Mii's expression and shading style, and hide its body.",
+        text: "Choose an expression, shading and body style in Avatar. Use Fit full body to show your whole Mii and reset the camera.",
+        highlight: "Fit full body",
       },
       {
         id: "ws-scene",
@@ -92,9 +93,9 @@ export const TOUR_CHAPTERS: Record<TourChapterId, TourChapter> = {
       },
       {
         id: "ws-tracking",
-        target: "#start-tracking-button",
+        target: ".tracking-action:not([hidden])",
         emotion: "surprised",
-        text: "Start webcam tracking here and your Mii follows your head and face. Seriously — try it!",
+        text: "Start and stop tracking here. Choose Camera or Mouse in Tracking.",
       },
       {
         id: "ws-mic",

@@ -13,8 +13,8 @@
     <main class="app-shell mode-library">
       <header class="appbar">
         <div class="appbar-left">
-          <button id="back-to-library" class="tbtn workspace-only" type="button">
-            &lsaquo; Library
+          <button id="back-to-library" class="workspace-tool workspace-only" type="button" title="Back to library" aria-label="Back to library">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>
           </button>
           <strong class="app-name">MiiTuber</strong>
           <span class="avatar-name workspace-only" id="workspace-avatar-name"></span>
@@ -23,26 +23,28 @@
         <div class="appbar-right">
           <button
             id="tour-replay-button"
-            class="tbtn tour-replay-button"
+            class="workspace-tool tour-replay-button"
             type="button"
             title="Replay guided tour"
             aria-label="Replay guided tour"
           >
-            ?
+            <svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9.4 9a2.7 2.7 0 1 1 4.3 2.2q-1.7 1-1.7 2.5M12 17h.01"/></svg>
           </button>
-          <button id="start-tracking-button" class="tbtn workspace-only" type="button" disabled>
-            Start Tracking
+          <button id="start-tracking-button" class="btn btn--primary workspace-only tracking-action" type="button" disabled>
+            <svg class="icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M7 4.6a1 1 0 0 1 1.5-.85L20 11.2a1 1 0 0 1 0 1.6L8.5 20.25A1 1 0 0 1 7 19.4Z"/></svg> Start tracking
           </button>
-          <button id="stop-tracking-button" class="tbtn workspace-only" type="button" disabled>
-            Stop Tracking
+          <button id="stop-tracking-button" class="btn btn--primary workspace-only tracking-action" type="button" hidden disabled>
+            <svg class="icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M6 5h12q1 0 1 1v12q0 1-1 1H6q-1 0-1-1V6q0-1 1-1z"/></svg> Stop tracking
           </button>
           <button
             id="isolate-capture-button"
-            class="checker-btn workspace-only"
+            class="workspace-tool workspace-only"
             type="button"
             title="Clean capture: hide UI and go transparent for OBS (Esc to exit)"
             aria-label="Clean capture transparent view"
-          ></button>
+          >
+            <svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M9 3H4Q3 3 3 4v5m12-6h5q1 0 1 1v5m0 6v5q0 1-1 1h-5M3 15v5q0 1 1 1h5M8 8h8v8H8z"/></svg>
+          </button>
         </div>
       </header>
 
@@ -57,331 +59,411 @@
           </div>
         </section>
 
-        <!-- Workspace: centered avatar + overlay controls -->
+        <!-- Workspace: docked inspector and independent preview -->
         <section class="workspace" aria-label="Avatar workspace">
-          <nav class="side-rail" aria-label="Controls">
-            <button class="rail-item" type="button" data-menu="avatar">Avatar</button>
-            <button class="rail-item" type="button" data-menu="tracking">Tracking</button>
-            <button class="rail-item" type="button" data-menu="mic">Microphone</button>
-            <button class="rail-item" type="button" data-menu="scene">Scene</button>
-            <button class="rail-item" type="button" data-menu="advanced">Advanced</button>
-          </nav>
+          <aside class="inspector" aria-label="Workspace settings">
+            <nav class="side-rail" aria-label="Controls">
+              <button class="rail-item" type="button" data-menu="avatar" aria-controls="panel-avatar" aria-expanded="false">
+                <svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 21a8 6 0 0 1 16 0 M16 8a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0"/></svg>
+                Avatar
+              </button>
+              <button class="rail-item" type="button" data-menu="tracking" aria-controls="panel-tracking" aria-expanded="false">
+                <svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M8 3H5Q3 3 3 5v3m13-5h3q2 0 2 2v3m0 8v3q0 2-2 2h-3M3 16v3q0 2 2 2h3M8 9v1m8-1v1m-5 3h1V9m-4 6q4 4 8 0"/></svg>
+                Tracking
+              </button>
+              <button class="rail-item" type="button" data-menu="mic" aria-controls="panel-mic" aria-expanded="false">
+                <svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5.5 10.5V12a6.5 6.5 0 0 0 13 0v-1.5M12 19v3m-3 0h6"/></svg>
+                Mic
+              </button>
+              <button class="rail-item" type="button" data-menu="scene" aria-controls="panel-scene" aria-expanded="false">
+                <svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2zM3.5 17l5.2-5.5 4 4 2.9-3 5.3 5M17 8.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0"/></svg>
+                Scene
+              </button>
+              <button class="rail-item" type="button" data-menu="advanced" aria-controls="panel-advanced" aria-expanded="false">
+                <svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 6h3m5 0h8M4 12h9m5 0h2M4 18h3m5 0h8M12 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m6 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m-6 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></svg>
+                Advanced
+              </button>
+            </nav>
+
+            <!-- Avatar -->
+            <div class="inspector-panel" id="panel-avatar" data-popover="avatar" hidden>
+              <div class="inspector-panel__header">
+                <h2>Avatar</h2>
+                <button class="inspector-panel__close" type="button" data-close="avatar" aria-label="Collapse settings" title="Collapse settings">
+                  <svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+                </button>
+              </div>
+              <label class="field">
+                Expression
+                <select id="expression-select" disabled>
+                  <option value="0">0 Normal</option>
+                </select>
+              </label>
+              <details id="expression-editor">
+                <summary>Customize expressions</summary>
+                <fieldset disabled>
+                  <legend class="hint">Saved for this avatar</legend>
+                  <label class="field">Expression to edit<select id="edit-emotion"></select></label>
+                  <label class="field">Base face<select id="edit-face"></select></label>
+                  <div class="eye-controls">
+                    <label class="field">Eye style<select id="edit-eyes"></select></label>
+                    <label class="field">Eye size<select id="edit-size"></select></label>
+                  </div>
+                  <button id="reset-look" class="btn" type="button">Reset this expression</button>
+                </fieldset>
+                <span role="status" class="hint"></span>
+              </details>
+              <label class="field">
+                Shading style
+                <select id="shading-style-select">
+                  <option value="wiiu" selected>Wii U</option>
+                  <option value="switch">Switch</option>
+                  <option value="toon">Toon</option>
+                  <option value="miitomo">Miitomo</option>
+                  <option value="3ds">3DS</option>
+                  <option value="wii">Wii</option>
+                </select>
+              </label>
+              <h3 class="group-heading">Body</h3>
+              <label class="field">
+                Body model
+                <select id="body-model-select">
+                  <option value="stock">Original</option>
+                  <option value="rounded">Miitomo-inspired</option>
+                </select>
+              </label>
+              <label class="field">
+                Original outfit
+                <select id="body-style-select">
+                  <option value="classic">Classic</option>
+                  <option value="city">City jacket</option>
+                  <option value="plaza">Plaza tunic</option>
+                </select>
+              </label>
+              <div class="btn-row body-actions">
+                <label class="check">
+                  <input id="body-visible" type="checkbox" checked />
+                  Show body
+                </label>
+                <button class="btn" id="full-body" type="button" title="Show the body and reset the camera to fit the whole avatar">Fit full body</button>
+              </div>
+              <div class="gesture-row">
+                <label class="field">Gesture
+                  <select id="arm-gesture"></select>
+                </label>
+                <button id="play-gesture" class="btn" type="button" title="Play gesture once"><svg class="icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M7 4.6a1 1 0 0 1 1.5-.85L20 11.2a1 1 0 0 1 0 1.6L8.5 20.25A1 1 0 0 1 7 19.4Z"/></svg> Play</button>
+              </div>
+              <label class="check" title="Preview the ghost shader for Creator personality 24">
+                <input id="creator-ghost" type="checkbox" /> Creator ghost preview
+              </label>
+              <details class="local-packs">
+                <summary>Creator rendering</summary>
+                <label class="check"><input id="creator-native" type="checkbox" /> High-precision Creator geometry</label>
+                <div class="field">
+                  Eye shine masks
+                  <div class="btn-row">
+                    <input id="shine-files" type="file" multiple accept="image/png" hidden />
+                    <button type="button" class="btn" id="shine-load">Load PNGs</button>
+                    <button type="button" class="btn" id="shine-reset">Reset</button>
+                  </div>
+                  <span class="hint" id="shine-status" role="status"></span>
+                  <span class="hint">Use 64×64 eyeShine_1.png through eyeShine_14.png. Missing styles use the included defaults.</span>
+                </div>
+                <div class="field">
+                  <span class="hint" id="hat-status" role="status">Loading hats…</span>
+                  <span class="hint">Hats, body accessories and outfits come from your imported .miic file.</span>
+                </div>
+              </details>
+            </div>
+
+            <!-- Tracking -->
+            <div class="inspector-panel" id="panel-tracking" data-popover="tracking" hidden>
+              <div class="inspector-panel__header">
+                <h2>Tracking</h2>
+                <button class="inspector-panel__close" type="button" data-close="tracking" aria-label="Collapse settings" title="Collapse settings">
+                  <svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+                </button>
+              </div>
+              <div class="input-block">
+                <h3 class="group-heading" id="tracking-input-label">Input</h3>
+                <div class="source-picker" role="radiogroup" aria-labelledby="tracking-input-label">
+                  <label>
+                    <input name="tracking-source" type="radio" value="camera" checked />
+                    <span><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M5 6h9q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V8q0-2 2-2zM16 10l5-3v10l-5-3"/></svg> Camera</span>
+                  </label>
+                  <label>
+                    <input name="tracking-source" type="radio" value="mouse" />
+                    <span><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0v6a6 6 0 0 1-12 0zM12 6v4"/></svg> Mouse</span>
+                  </label>
+                </div>
+              </div>
+              <div id="camera-tracking-fields">
+                <div class="camera-row field">
+                  <select id="camera-select" aria-label="Camera device" disabled>
+                    <option value="">Default camera</option>
+                  </select>
+                  <select id="tracking-fps-select" aria-label="Tracking frame rate">
+                    <option value="24">24 fps</option>
+                    <option value="30">30 fps</option>
+                    <option value="60" selected>60 fps</option>
+                  </select>
+                </div>
+                <label class="check" title="Mirror head turns, tilts and winks">
+                  <input id="mirror-tracking" type="checkbox" />
+                  Mirror tracking
+                </label>
+              </div>
+              <p id="mouse-tracking-note" class="privacy-note" hidden>
+                Your Mii looks at your cursor, even while a game is fullscreen. Keep MiiTuber open, not minimized.
+              </p>
+              <h3 class="group-heading">Movement</h3>
+              <label class="check" title="Let the shoulders gently follow left and right head turns">
+                <input id="upper-body-follow" type="checkbox" />
+                Upper-body follow
+              </label>
+              <label class="field range-field">
+                <span>Movement intensity</span>
+                <output id="upper-body-intensity-value" for="upper-body-intensity">1.0&times;</output>
+                <input id="upper-body-intensity" type="range" min="0" max="5" step="0.1" value="1" disabled />
+              </label>
+              <label class="field inline-field" id="blink-mode-field">Blinking
+                <select id="blink-mode" aria-describedby="blink-mode-hint">
+                  <option value="camera">Camera</option>
+                  <option value="both" selected>Camera + auto</option>
+                  <option value="auto">Auto only</option>
+                </select>
+              </label>
+              <label class="field inline-field">Idle sway
+                <select id="idle-sway">
+                  <option value="0">Off</option>
+                  <option value="0.5">Subtle</option>
+                  <option value="1">Normal</option>
+                  <option value="2">Strong</option>
+                </select>
+              </label>
+              <details class="eye-settings">
+                <summary>Blink timing</summary>
+                <span class="hint" id="blink-mode-hint"></span>
+                <label class="field range-field">
+                  <span>Blinks per minute</span>
+                  <output id="blink-rate-value" for="blink-rate">15</output>
+                  <input id="blink-rate" type="range" min="4" max="30" step="1" />
+                </label>
+                <label class="field range-field">
+                  <span>Blink duration</span>
+                  <output id="blink-duration-value" for="blink-duration">150 ms</output>
+                  <input id="blink-duration" type="range" min="80" max="300" step="10" />
+                </label>
+              </details>
+              <p id="tracking-status" data-tone="idle">Start tracking when you are ready.</p>
+              <p class="privacy-note">Camera and microphone stay on your device.</p>
+            </div>
+
+            <!-- Microphone -->
+            <div class="inspector-panel" id="panel-mic" data-popover="mic" hidden>
+              <div class="inspector-panel__header">
+                <h2>Microphone</h2>
+                <button class="inspector-panel__close" type="button" data-close="mic" aria-label="Collapse settings" title="Collapse settings">
+                  <svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+                </button>
+              </div>
+              <label class="field">
+                Device
+                <select id="microphone-select">
+                  <option value="">Default microphone</option>
+                </select>
+              </label>
+              <label class="field">
+                Mouth source
+                <select id="mouth-source-select">
+                  <option value="max">Mic + camera</option>
+                  <option value="mic">Mic only</option>
+                  <option value="camera">Camera only</option>
+                </select>
+              </label>
+              <div class="btn-row">
+                <button id="start-lip-sync-button" class="btn" type="button">Start lip-sync</button>
+                <button id="calibrate-lip-sync-button" class="btn" type="button" disabled>
+                  Calibrate silence
+                </button>
+                <button id="stop-lip-sync-button" class="btn" type="button" hidden disabled>Stop lip-sync</button>
+              </div>
+              <p id="lip-sync-status" data-tone="idle">
+                Lip-sync uses your microphone. Audio stays on your device.
+              </p>
+              <dl class="output-debug" aria-label="Lip-sync value">
+                <div>
+                  <dt>Mouth</dt>
+                  <dd id="debug-lip-sync-mouth">0.00</dd>
+                </div>
+              </dl>
+              <details class="tuning-section">
+                <summary>Microphone sensitivity</summary>
+                <div
+                  id="mic-mouth-tuning-control"
+                  class="signal-tuning-controls"
+                  aria-label="Microphone mouth activation tuning"
+                ></div>
+              </details>
+            </div>
+
+            <!-- Scene -->
+            <div class="inspector-panel" id="panel-scene" data-popover="scene" hidden>
+              <div class="inspector-panel__header">
+                <h2>Scene</h2>
+                <button class="inspector-panel__close" type="button" data-close="scene" aria-label="Collapse settings" title="Collapse settings">
+                  <svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+                </button>
+              </div>
+              <label class="check">
+                <input id="transparent-background" type="checkbox" />
+                Transparent background
+              </label>
+              <label class="field inline-field">
+                Background color
+                <input id="background-color" type="color" value="#e8f0f7" />
+              </label>
+            </div>
+
+            <!-- Advanced tuning & debug -->
+            <div class="inspector-panel" id="panel-advanced" data-popover="advanced" hidden>
+              <div class="inspector-panel__header">
+                <h2>Advanced</h2>
+                <button class="inspector-panel__close" type="button" data-close="advanced" aria-label="Collapse settings" title="Collapse settings">
+                  <svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+                </button>
+              </div>
+              <div class="tuning-panel" aria-label="Expression tuning controls">
+                <div class="tuning-panel__header">
+                  <h2>Tuning profile</h2>
+                  <div class="tuning-actions">
+                    <button id="calibrate-button" type="button">Calibrate 2s</button>
+                    <button id="reset-profile-button" type="button">Restore defaults</button>
+                    <button id="save-profile-button" type="button">Save JSON</button>
+                    <button id="load-profile-button" type="button">Import JSON</button>
+                  </div>
+                </div>
+                <p class="tuning-storage-note" id="tuning-storage-note">
+                  Changes are saved automatically inside MiiTuber.
+                </p>
+                <p id="calibration-status" data-tone="idle">
+                  Calibration stores your neutral face baseline in the profile.
+                </p>
+                <details class="tuning-section">
+                  <summary>Smoothing</summary>
+                  <span class="hint">Higher smoothing reduces jitter. Minimum hold sets how long an expression stays on screen.</span>
+                  <div class="filter-controls">
+                    <label class="range-field filter-controls__wide">
+                      <span>Smoothing</span>
+                      <input id="one-euro-smoothing" type="range" min="0" max="100" step="1" />
+                      <output id="one-euro-smoothing-value" for="one-euro-smoothing">50%</output>
+                    </label>
+                    <label>
+                      Min hold (ms)
+                      <input id="minimum-hold-ms" type="number" min="0" step="25" />
+                    </label>
+                  </div>
+                </details>
+                <details class="tuning-section">
+                  <summary>Head rotation offset</summary>
+                  <span class="hint">Adjust the resting head angle in degrees.</span>
+                  <div class="signal-tuning-row">
+                    <label class="range-field filter-controls__wide">
+                      <span class="signal-control-panel">Pitch</span>
+                      <input id="head-rot-pitch-offset" type="range" min="-45" max="45" step="1" />
+                      <output id="head-rot-pitch-offset-value" for="head-rot-pitch-offset">0</output>
+                    </label>
+                    <label class="range-field filter-controls__wide">
+                      <span class="signal-control-panel">Roll</span>
+                      <input id="head-rot-roll-offset" type="range" min="-45" max="45" step="1" />
+                      <output id="head-rot-roll-offset-value" for="head-rot-roll-offset">0</output>
+                    </label>
+                    <label class="range-field filter-controls__wide">
+                      <span class="signal-control-panel">Yaw</span>
+                      <input id="head-rot-yaw-offset" type="range" min="-45" max="45" step="1" />
+                      <output id="head-rot-yaw-offset-value" for="head-rot-yaw-offset">0</output>
+                    </label>
+                  </div>
+                </details>
+                <details class="tuning-section">
+                  <summary>Expression signals</summary>
+                  <span class="hint">Enter and exit set the activation thresholds. Gain adjusts sensitivity. Mouth settings here apply to the camera.</span>
+                  <div id="signal-tuning-controls" class="signal-tuning-controls"></div>
+                </details>
+              </div>
+              <label class="check debug-info-toggle">
+                <input id="show-debug-info" type="checkbox" />
+                Show debug info
+              </label>
+              <div id="advanced-debug-info" class="advanced-debug-info" hidden>
+                <dl class="tracking-debug" aria-label="Tracking debug values">
+                  <div>
+                    <dt>Expression</dt>
+                    <dd id="debug-expression">0</dd>
+                  </div>
+                  <div>
+                    <dt>Channels</dt>
+                    <dd id="debug-channels">eyes open, mouth closed, emotion normal</dd>
+                  </div>
+                  <div>
+                    <dt>Head</dt>
+                    <dd id="debug-head-rotation">0 / 0 / 0</dd>
+                  </div>
+                  <div>
+                    <dt>FPS</dt>
+                    <dd id="debug-tracking-fps">0</dd>
+                  </div>
+                  <div>
+                    <dt>Render</dt>
+                    <dd id="debug-render-fps">0</dd>
+                  </div>
+                  <div>
+                    <dt>Detect</dt>
+                    <dd id="debug-detect-ms">0 ms</dd>
+                  </div>
+                  <div>
+                    <dt>Scores</dt>
+                    <dd id="debug-expression-scores">smile 0.00, mouth 0.00</dd>
+                  </div>
+                  <div>
+                    <dt>Top inputs</dt>
+                    <dd id="debug-top-blendshapes">none</dd>
+                  </div>
+                  <div>
+                    <dt>Hold</dt>
+                    <dd>
+                      <span id="debug-hold-ms">0 ms</span>
+                      <span class="hold-meter" aria-hidden="true">
+                        <span id="debug-hold-meter"></span>
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+                <div class="blendshape-debug" aria-label="All raw and smoothed blendshape values">
+                  <div class="blendshape-debug__header">
+                    <h2>Blendshapes</h2>
+                    <span id="debug-blendshape-count">0 / 52</span>
+                  </div>
+                  <div id="debug-blendshape-bars" class="blendshape-bars">
+                    Start tracking to inspect raw vs smoothed MediaPipe face sliders.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
 
           <section class="preview-panel" aria-label="Rendered avatar preview">
             <div class="preview-frame">
               <canvas id="mii-viewer" aria-label="Rendered Wii-style avatar model"></canvas>
               <p class="empty-preview">Rendered 3D model appears here.</p>
             </div>
+            <div class="status-toast">
+              <p id="status" data-tone="idle"></p>
+            </div>
           </section>
-
-          <div class="status-toast">
-            <p id="status" data-tone="idle"></p>
-          </div>
 
           <div class="isolate-hint" id="isolate-hint" aria-hidden="true">
             Press <kbd>Esc</kbd> to go back
-          </div>
-
-          <!-- Avatar -->
-          <div class="menu-popover" data-popover="avatar" hidden>
-            <div class="menu-popover__header">
-              <h2>Avatar</h2>
-              <button class="menu-popover__close" type="button" data-close="avatar">&times;</button>
-            </div>
-            <label class="field">
-              Expression
-              <select id="expression-select" disabled>
-                <option value="0">0 Normal</option>
-              </select>
-            </label>
-            <label class="field">
-              Shading style
-              <select id="shading-style-select">
-                <option value="wiiu" selected>Wii U</option>
-                <option value="switch">Switch</option>
-                <option value="miitomo">Miitomo</option>
-                <option value="3ds">3DS</option>
-                <option value="wii">Wii</option>
-              </select>
-            </label>
-            <label class="check">
-              <input id="body-visible" type="checkbox" checked />
-              Show body
-            </label>
-          </div>
-
-          <!-- Tracking -->
-          <div class="menu-popover" data-popover="tracking" hidden>
-            <div class="menu-popover__header">
-              <h2>Tracking</h2>
-              <button class="menu-popover__close" type="button" data-close="tracking">&times;</button>
-            </div>
-            <label class="field">
-              Track with
-              <select id="tracking-source-select">
-                <option value="camera">Camera</option>
-                <option value="mouse">Mouse</option>
-              </select>
-            </label>
-            <div id="camera-tracking-fields">
-              <label class="field">
-                Device
-                <select id="camera-select" disabled>
-                  <option value="">Default camera</option>
-                </select>
-              </label>
-              <label class="field">
-                Tracking FPS
-                <select id="tracking-fps-select">
-                  <option value="24">24</option>
-                  <option value="30">30</option>
-                  <option value="60" selected>60</option>
-                </select>
-              </label>
-              <label class="check" title="Mirror head turns, tilts and winks">
-                <input id="mirror-tracking" type="checkbox" />
-                Mirror tracking
-              </label>
-            </div>
-            <p id="mouse-tracking-note" class="privacy-note" hidden>
-              Your Mii looks at your cursor, even while a game is fullscreen. Keep MiiTuber open, not minimized.
-            </p>
-            <label class="check" title="Let the shoulders gently follow left and right head turns">
-              <input id="upper-body-follow" type="checkbox" />
-              Upper-body follow
-            </label>
-            <label class="field range-field">
-              <span>Body movement intensity</span>
-              <output id="upper-body-intensity-value" for="upper-body-intensity">1.0×</output>
-              <input id="upper-body-intensity" type="range" min="0" max="5" step="0.1" value="1" disabled />
-            </label>
-            <section class="eye-settings" aria-labelledby="eye-settings-title">
-              <h3 id="eye-settings-title">Eyes</h3>
-              <div class="field">
-                <span id="blink-mode-label">Blinking</span>
-                <div class="segmented" role="radiogroup" aria-labelledby="blink-mode-label">
-                  <label>
-                    <input type="radio" name="blink-mode" value="camera" />
-                    <span>Camera</span>
-                  </label>
-                  <label>
-                    <input type="radio" name="blink-mode" value="both" checked />
-                    <span>Camera + auto</span>
-                  </label>
-                  <label>
-                    <input type="radio" name="blink-mode" value="auto" />
-                    <span>Auto only</span>
-                  </label>
-                </div>
-                <span class="hint" id="blink-mode-hint"></span>
-              </div>
-              <label class="field range-field">
-                <span>Blinks per minute</span>
-                <output id="blink-rate-value" for="blink-rate">15</output>
-                <input id="blink-rate" type="range" min="4" max="30" step="1" />
-              </label>
-              <label class="field range-field">
-                <span>Blink duration</span>
-                <output id="blink-duration-value" for="blink-duration">150 ms</output>
-                <input id="blink-duration" type="range" min="80" max="300" step="10" />
-              </label>
-            </section>
-            <p id="tracking-status" data-tone="idle">Start tracking when you are ready.</p>
-            <p class="privacy-note">Camera and microphone stay on your device.</p>
-          </div>
-
-          <!-- Microphone -->
-          <div class="menu-popover" data-popover="mic" hidden>
-            <div class="menu-popover__header">
-              <h2>Microphone lip-sync</h2>
-              <button class="menu-popover__close" type="button" data-close="mic">&times;</button>
-            </div>
-            <label class="field">
-              Device
-              <select id="microphone-select">
-                <option value="">Default microphone</option>
-              </select>
-            </label>
-            <label class="field">
-              Mouth source
-              <select id="mouth-source-select">
-                <option value="max">Mic + camera</option>
-                <option value="mic">Mic only</option>
-                <option value="camera">Camera only</option>
-              </select>
-            </label>
-            <div
-              id="mic-mouth-tuning-control"
-              class="signal-tuning-controls"
-              aria-label="Microphone mouth activation tuning"
-            ></div>
-            <div class="btn-row">
-              <button id="start-lip-sync-button" class="btn" type="button">Start</button>
-              <button id="calibrate-lip-sync-button" class="btn" type="button" disabled>
-                Calibrate Silence
-              </button>
-              <button id="stop-lip-sync-button" class="btn" type="button" disabled>Stop</button>
-            </div>
-            <p id="lip-sync-status" data-tone="idle">
-              Optional. Camera jaw tracking works without it.
-            </p>
-            <dl class="output-debug" aria-label="Lip-sync value">
-              <div>
-                <dt>Mouth</dt>
-                <dd id="debug-lip-sync-mouth">0.00</dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Scene -->
-          <div class="menu-popover" data-popover="scene" hidden>
-            <div class="menu-popover__header">
-              <h2>Scene</h2>
-              <button class="menu-popover__close" type="button" data-close="scene">&times;</button>
-            </div>
-            <label class="field">
-              Background color
-              <input id="background-color" type="color" value="#e8f0f7" />
-            </label>
-            <label class="check">
-              <input id="transparent-background" type="checkbox" />
-              Transparent background
-            </label>
-          </div>
-
-          <!-- Advanced tuning & debug -->
-          <div class="menu-popover menu-popover--wide" data-popover="advanced" hidden>
-            <div class="menu-popover__header">
-              <h2>Advanced tuning &amp; debug</h2>
-              <button class="menu-popover__close" type="button" data-close="advanced">&times;</button>
-            </div>
-            <div class="tuning-panel" aria-label="Expression tuning controls">
-              <div class="tuning-panel__header">
-                <h2>Tuning profile</h2>
-                <div class="tuning-actions">
-                  <button id="calibrate-button" type="button">Calibrate 2s</button>
-                  <button id="reset-profile-button" type="button">Restore defaults</button>
-                  <button id="save-profile-button" type="button">Save JSON</button>
-                  <button id="load-profile-button" type="button">Import JSON</button>
-                </div>
-              </div>
-              <p class="tuning-storage-note" id="tuning-storage-note">
-                Changes are saved automatically inside MiiTuber.
-              </p>
-              <p id="calibration-status" data-tone="idle">
-                Calibration stores your neutral face baseline in the profile.
-              </p>
-              <p class="tuning-note">
-                Mouth enter/exit tunes camera jaw tracking. Microphone mouth activation
-                is tuned separately in the Microphone menu. Min hold ms controls
-                expression switch hold time.
-              </p>
-              <div class="tuning-section">
-                <div class="tuning-section__header">
-                  <h3>Smoothing</h3>
-                </div>
-                <span class="hint">Smooths face expression scores. Increase it to reduce rapid changes, or decrease it for a faster response.</span>
-                <div class="filter-controls">
-                  <label class="range-field filter-controls__wide">
-                    <span>Smoothing</span>
-                    <input id="one-euro-smoothing" type="range" min="0" max="100" step="1" />
-                    <output id="one-euro-smoothing-value" for="one-euro-smoothing">50%</output>
-                  </label>
-                  <label>
-                    Min hold ms
-                    <input id="minimum-hold-ms" type="number" min="0" step="25" />
-                  </label>
-                </div>
-              </div>
-              <div class="tuning-section">
-                <div class="tuning-section__header">
-                  <h3>Head Rotation Offset</h3>
-                </div>
-                <span class="hint">Adjusts the head's rotation by a fixed amount. Measured in degrees.</span>
-                <div class="signal-tuning-row">
-                  <label class="range-field filter-controls__wide">
-                    <span class="signal-control-panel">Pitch</span>
-                    <input id="head-rot-pitch-offset" type="range" min="-45" max="45" step="1" />
-                    <output id="head-rot-pitch-offset-value" for="head-rot-pitch-offset">0</output>
-                  </label>
-                  <label class="range-field filter-controls__wide">
-                    <span class="signal-control-panel">Roll</span>
-                    <input id="head-rot-roll-offset" type="range" min="-45" max="45" step="1" />
-                    <output id="head-rot-roll-offset-value" for="head-rot-roll-offset">0</output>
-                  </label>
-                  <label class="range-field filter-controls__wide">
-                    <span class="signal-control-panel">Yaw</span>
-                    <input id="head-rot-yaw-offset" type="range" min="-45" max="45" step="1" />
-                    <output id="head-rot-yaw-offset-value" for="head-rot-yaw-offset">0</output>
-                  </label>
-                </div>
-              </div>
-              <div class="tuning-section">
-                <div class="tuning-section__header">
-                  <h3>Expression signals</h3>
-                  <span>Enter, exit, and gain</span>
-                </div>
-                <div id="signal-tuning-controls" class="signal-tuning-controls"></div>
-              </div>
-            </div>
-            <label class="check debug-info-toggle">
-              <input id="show-debug-info" type="checkbox" />
-              Show debug info
-            </label>
-            <div id="advanced-debug-info" class="advanced-debug-info" hidden>
-              <dl class="tracking-debug" aria-label="Tracking debug values">
-                <div>
-                  <dt>Expression</dt>
-                  <dd id="debug-expression">0</dd>
-                </div>
-                <div>
-                  <dt>Channels</dt>
-                  <dd id="debug-channels">eyes open, mouth closed, emotion normal</dd>
-                </div>
-                <div>
-                  <dt>Head</dt>
-                  <dd id="debug-head-rotation">0 / 0 / 0</dd>
-                </div>
-                <div>
-                  <dt>FPS</dt>
-                  <dd id="debug-tracking-fps">0</dd>
-                </div>
-                <div>
-                  <dt>Render</dt>
-                  <dd id="debug-render-fps">0</dd>
-                </div>
-                <div>
-                  <dt>Detect</dt>
-                  <dd id="debug-detect-ms">0 ms</dd>
-                </div>
-                <div>
-                  <dt>Scores</dt>
-                  <dd id="debug-expression-scores">smile 0.00, mouth 0.00</dd>
-                </div>
-                <div>
-                  <dt>Top inputs</dt>
-                  <dd id="debug-top-blendshapes">none</dd>
-                </div>
-                <div>
-                  <dt>Hold</dt>
-                  <dd>
-                    <span id="debug-hold-ms">0 ms</span>
-                    <span class="hold-meter" aria-hidden="true">
-                      <span id="debug-hold-meter"></span>
-                    </span>
-                  </dd>
-                </div>
-              </dl>
-              <div class="blendshape-debug" aria-label="All raw and smoothed blendshape values">
-                <div class="blendshape-debug__header">
-                  <h2>Blendshapes</h2>
-                  <span id="debug-blendshape-count">0 / 52</span>
-                </div>
-                <div id="debug-blendshape-bars" class="blendshape-bars">
-                  Start tracking to inspect raw vs smoothed MediaPipe face sliders.
-                </div>
-              </div>
-            </div>
           </div>
         </section>
       </div>

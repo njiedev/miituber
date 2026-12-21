@@ -1,3 +1,13 @@
+import { HAT_CATALOG } from "./lib/miicCatalog";
+import { ghostPreviewEnabled } from "./lib/creatorGhost";
+import { idleStrength } from "./lib/upperBodyFollow";
+import { parseBodyStyle } from "./lib/bodyStyle";
+import { localHat, MODERN_HAT_COUNT } from "./lib/hatPack";
+import { bundledMaskCount, decodeMasks, readMasks, saveMasks } from "./lib/shineMasks";
+import { hasOutfit } from "./lib/wardrobe";
+import { hasClothes, packStyles } from "./lib/bodyPack";
+import { loadCreatorAssets } from "./lib/creatorAssets";
+import type { BodyStyle } from "./lib/bodyModel";
 import { normalizeBodyIntensity } from "./lib/upperBodyFollow";
 import { loadFflContext } from "./lib/resourceSetup";
 import {
@@ -48,6 +58,7 @@ function isRunningInTauri(): boolean {
 
 import {
   FFLExpression,
+  FFL_EXPRESSION_LABELS,
   type BlendshapeCategory,
   type ExpressionScores,
   type ExpressionSignals,
@@ -72,6 +83,7 @@ import {
   renameAvatar,
   sanitizeName,
   setAvatarThumbnail,
+  setAvatarExpressions,
   type LibraryAvatar,
 } from "./lib/avatarLibrary";
 import {
@@ -86,14 +98,18 @@ import { TourPresenter } from "./lib/tourPresenter";
 import {
   AUTO_BLINK_OPTIONS_STORAGE_KEY,
   BLINK_MODE_STORAGE_KEY,
+  IDLE_SWAY_STORAGE_KEY,
+  BODY_STYLE_STORAGE_KEY,
   BODY_VISIBLE_STORAGE_KEY,
   UPPER_BODY_FOLLOW_STORAGE_KEY,
   UPPER_BODY_INTENSITY_STORAGE_KEY,
   MIRROR_TRACKING_STORAGE_KEY,
+  CREATOR_NATIVE_GEOMETRY_KEY,
   readBooleanPreference,
   readJsonPreference,
   readStringPreference,
   SHADING_STYLE_STORAGE_KEY,
+  BODY_MODEL_STORAGE_KEY,
   SHOW_DEBUG_INFO_STORAGE_KEY,
   TRACKING_SOURCE_STORAGE_KEY,
   writeBooleanPreference,
@@ -113,7 +129,16 @@ import {
   formatTopBlendshapes,
 } from "./lib/debugFormat";
 import { clamp01, clampNumber } from "./lib/math";
-import { openPopover } from "./lib/popover";
+import {
+  EYE_SIZE_COUNT,
+  EYE_STYLE_COUNT,
+  emotions,
+  parseLooks,
+  type Emotion,
+  type ExpressionLooks,
+  type Look,
+} from "./lib/expressionLooks";
+import { wireInspector } from "./lib/inspector";
 import { TuningProfileStore } from "./lib/tuningProfileStore";
 import { createUpdateExperience } from "./lib/updateExperience";
 import {
@@ -150,9 +175,6 @@ const isolateCaptureButton = document.querySelector<HTMLButtonElement>(
 );
 const avatarGridEl = document.querySelector<HTMLElement>("#avatar-grid");
 const addAvatarTile = document.querySelector<HTMLButtonElement>("#add-avatar-tile");
-const menuItems = Array.from(
-  document.querySelectorAll<HTMLButtonElement>(".rail-item[data-menu]"),
-);
 const importModal = document.querySelector<HTMLElement>("#import-modal");
 const importClose = document.querySelector<HTMLButtonElement>("#import-close");
 const importCancel = document.querySelector<HTMLButtonElement>("#import-cancel");
@@ -167,12 +189,12 @@ const expressionSelect = document.querySelector<HTMLSelectElement>("#expression-
 const upperBodyIntensityInput = document.querySelector<HTMLInputElement>("#upper-body-intensity");
 const upperBodyIntensityValue = document.querySelector<HTMLOutputElement>("#upper-body-intensity-value");
 const upperBodyFollowInput = document.querySelector<HTMLInputElement>("#upper-body-follow");
+const bodyStyleSelect = document.querySelector<HTMLSelectElement>("#body-style-select");
+const bodyModelSelect = document.querySelector<HTMLSelectElement>("#body-model-select");
 const bodyVisibleInput = document.querySelector<HTMLInputElement>("#body-visible");
-const blinkModeInputs = Array.from(
-  document.querySelectorAll<HTMLInputElement>('input[name="blink-mode"]'),
-);
+const blinkModeSelect = document.querySelector<HTMLSelectElement>("#blink-mode")!;
 const blinkModeHintEl = document.querySelector<HTMLElement>("#blink-mode-hint");
-const blinkModeFieldEl = blinkModeHintEl?.closest<HTMLElement>(".field") ?? null;
+const blinkModeFieldEl = document.querySelector<HTMLElement>("#blink-mode-field");
 const blinkRateInput = document.querySelector<HTMLInputElement>("#blink-rate");
 const blinkRateValueEl = document.querySelector<HTMLOutputElement>("#blink-rate-value");
 const blinkDurationInput = document.querySelector<HTMLInputElement>("#blink-duration");
@@ -197,8 +219,8 @@ const stopTrackingButton = document.querySelector<HTMLButtonElement>(
 );
 const trackingStatusEl = document.querySelector<HTMLElement>("#tracking-status");
 const cameraSelect = document.querySelector<HTMLSelectElement>("#camera-select");
-const trackingSourceSelect = document.querySelector<HTMLSelectElement>(
-  "#tracking-source-select",
+const trackingSources = Array.from(
+  document.querySelectorAll<HTMLInputElement>('input[name="tracking-source"]'),
 );
 const cameraTrackingFieldsEl = document.querySelector<HTMLElement>(
   "#camera-tracking-fields",
@@ -294,7 +316,7 @@ const libraryActionBody =
   document.querySelector<HTMLElement>("#library-action-body");
 const libraryActionFooter =
   document.querySelector<HTMLElement>("#library-action-footer");
-let pendingImport: { bytes: number[]; thumbnailDataUrl: string | null } | null = null;
+let pendingImport: { slot: number; bytes: number[]; thumbnailDataUrl: string | null } | null = null;
 let currentAvatarId: string | null = null;
 let avatarLoaded = false;
 let avatarHasExpressionVariants = false;
@@ -415,11 +437,13 @@ function logRenderEvent(message: string, details: Record<string, unknown> = {}) 
 
 function setTrackingButtons() {
   if (startTrackingButton) {
+    startTrackingButton.hidden = tracking;
     startTrackingButton.disabled =
       !avatarLoaded || !avatarHasExpressionVariants || tracking;
   }
 
   if (stopTrackingButton) {
+    stopTrackingButton.hidden = !tracking;
     stopTrackingButton.disabled = !tracking;
   }
 
@@ -427,15 +451,13 @@ function setTrackingButtons() {
     trackingFpsSelect.disabled = tracking;
   }
 
-  if (trackingSourceSelect) {
-    trackingSourceSelect.disabled = tracking;
-  }
+  for (const input of trackingSources) input.disabled = tracking;
 }
 
 type TrackingSource = "camera" | "mouse";
 
 function getTrackingSource(): TrackingSource {
-  return trackingSourceSelect?.value === "mouse" ? "mouse" : "camera";
+  return trackingSources.some(input => input.checked && input.value === "mouse") ? "mouse" : "camera";
 }
 
 function showTrackingSourceFields(source: TrackingSource) {
@@ -450,9 +472,15 @@ function getTrackingFps() {
 }
 
 function setLipSyncButtons(running = lipSyncContext !== null) {
-  if (startLipSyncButton) startLipSyncButton.disabled = running || !microphoneAvailable;
+  if (startLipSyncButton) {
+    startLipSyncButton.hidden = running;
+    startLipSyncButton.disabled = running || !microphoneAvailable;
+  }
   if (calibrateLipSyncButton) calibrateLipSyncButton.disabled = !running;
-  if (stopLipSyncButton) stopLipSyncButton.disabled = !running;
+  if (stopLipSyncButton) {
+    stopLipSyncButton.hidden = !running;
+    stopLipSyncButton.disabled = !running;
+  }
   if (microphoneSelect) microphoneSelect.disabled = running;
 }
 
@@ -559,24 +587,162 @@ if (!viewerCanvas) {
 }
 const canvas = viewerCanvas;
 const avatarScene = new AvatarScene(canvas, {
+  onRig(style, poses) {
+    const previous = gesture.value;
+    gesture.replaceChildren(...poses.map(name => new Option(name.replace("Pose.", "Pose "), name)));
+    if (poses.includes(previous)) gesture.value = previous;
+    else if (poses.includes("Pose.03")) gesture.value = "Pose.03";
+    if (bodyStyleSelect) bodyStyleSelect.closest("label")!.hidden = style !== "stock";
+    syncMotionControls();
+  },
   onRenderFps: (fps) => {
     if (debugRenderFpsEl) debugRenderFpsEl.textContent = String(Math.round(fps));
   },
 });
+const idleSway = document.querySelector<HTMLSelectElement>("#idle-sway")!;
+const gesture = document.querySelector<HTMLSelectElement>("#arm-gesture")!;
+const playGesture = document.querySelector<HTMLButtonElement>("#play-gesture")!;
+function syncMotionControls() {
+  const hidden = !bodyVisibleInput?.checked;
+  idleSway.disabled = hidden;
+  gesture.disabled = playGesture.disabled = hidden || !gesture.options.length;
+}
+
 const faceTracker = new FaceTracker();
 const mouseTracker = new MouseTracker();
 const expressionPipeline = new ExpressionPipeline(tuningProfile);
 const avatarPoseCoordinator = new AvatarPoseCoordinator(expressionPipeline);
+microphoneSelect?.addEventListener("change", () => avatarPoseCoordinator.speech.reset());
+mouthSourceSelect?.addEventListener("change", () => {
+  avatarPoseCoordinator.speech.reset();
+  if (lipSyncContext) {
+    const frame = avatarPoseCoordinator.updateMicrophone(
+      performance.now(), getExternalMouthOpenScore(), getMouthOpenSource(),
+    );
+    applyCoordinatedAvatarPose(frame, "microphone");
+  }
+});
 
-window.addEventListener("resize", () => avatarScene.resize());
+window.addEventListener("resize", () => {
+  avatarScene.resize();
+});
+
+const editor = document.querySelector<HTMLDetailsElement>("#expression-editor")!;
+const fields = editor.querySelector("fieldset")!;
+const editEmotion = fields.querySelector<HTMLSelectElement>("#edit-emotion")!;
+const editFace = fields.querySelector<HTMLSelectElement>("#edit-face")!;
+const editEyes = fields.querySelector<HTMLSelectElement>("#edit-eyes")!;
+const editSize = fields.querySelector<HTMLSelectElement>("#edit-size")!;
+const editStatus = editor.querySelector("[role=status]")!;
+let looks: ExpressionLooks = {};
+for (const emotion of emotions) {
+  for (const select of [editEmotion, editFace]) {
+    select.add(new Option(FFL_EXPRESSION_LABELS[emotion], String(emotion)));
+  }
+}
+for (const select of [editEyes, editSize]) {
+  select.add(new Option("Original", ""));
+  const count = select === editEyes ? EYE_STYLE_COUNT : EYE_SIZE_COUNT;
+  for (let i = 0; i < count; i++) select.add(new Option(String(i + 1), String(i)));
+}
+
+function showLook() {
+  const emotion = Number(editEmotion.value) as Emotion;
+  const look = looks[emotion];
+  editFace.value = String(look?.face ?? emotion);
+  editEyes.value = String(look?.eyeType ?? "");
+  editSize.value = String(look?.eyeScale ?? "");
+  if (editor.open && !tracking && !lipSyncContext && avatarLoaded) {
+    const open = baseExpressionIndex === emotion + FFLExpression.OpenMouth;
+    applyExpressionPose(open ? baseExpressionIndex : emotion, currentAvatarPose.headRotation);
+  }
+}
+
+editor.addEventListener("toggle", () => {
+  const panel = editor.closest<HTMLElement>(".inspector-panel")!;
+  if (editor.open && !panel.hidden) {
+    showLook();
+  }
+});
+editEmotion.addEventListener("change", showLook);
+for (const select of [editFace, editEyes, editSize]) {
+  select.addEventListener("change", () => void saveLook(false));
+}
+fields.querySelector("button")!.addEventListener("click", () => void saveLook(true));
+
+async function saveLook(reset: boolean) {
+  const id = currentAvatarId;
+  if (!id || fields.disabled) return;
+  const emotion = Number(editEmotion.value) as Emotion;
+  const look: Look = reset ? { face: emotion } : {
+    face: Number(editFace.value) as Emotion,
+    eyeType: editEyes.value === "" ? undefined : Number(editEyes.value),
+    eyeScale: editSize.value === "" ? undefined : Number(editSize.value),
+  };
+  fields.disabled = true;
+  editStatus.textContent = "";
+  try {
+    await avatarScene.setLook(emotion, look);
+    if (id !== currentAvatarId) return;
+    const next = parseLooks({ ...looks, [emotion]: look });
+    try {
+      setAvatarExpressions(getLibraryStorage(), id, next);
+    } catch (error) {
+      await avatarScene.setLook(emotion, looks[emotion] ?? { face: emotion });
+      throw error;
+    }
+    looks = next;
+  } catch {
+    if (id === currentAvatarId) editStatus.textContent = "Could not save this expression.";
+  } finally {
+    if (id === currentAvatarId) {
+      fields.disabled = false;
+      showLook();
+    }
+  }
+}
+
 void initializeMainWindow();
 
 async function initializeMainWindow() {
+  const assetsReady = loadCreatorAssets().catch(error => {
+    console.warn("Could not load bundled Creator assets", error);
+    return null;
+  });
   await initializeTuningProfilePersistence();
   populateExpressionSelect();
   populateTuningControls();
   updateAvatarBackground();
   initializeBodyVisibleToggle();
+  const hasCreatorAssets = await assetsReady;
+  if (hasCreatorAssets) {
+    hatStatus.textContent = MODERN_HAT_COUNT + " of " + MODERN_HAT_COUNT + " hats included";
+    for (const [value, label] of Object.entries(packStyles)) bodyModelSelect?.add(new Option(label, value));
+    if (!readStringPreference(BODY_MODEL_STORAGE_KEY)) writeStringPreference(BODY_MODEL_STORAGE_KEY, "miitomo");
+    showMaskCount();
+  } else {
+    const builtInHats = Object.keys(HAT_CATALOG).length;
+    hatStatus.textContent = hasCreatorAssets === null
+      ? "Could not load extra Creator assets. Using built-in models."
+      : builtInHats + " hats included";
+  }
+  if (isRunningInTauri() && readJsonPreference(CREATOR_NATIVE_GEOMETRY_KEY) === null) {
+    writeBooleanPreference(CREATOR_NATIVE_GEOMETRY_KEY, true);
+  }
+  for (const [id, key] of [["creator-ghost", "miituber.creatorGhost.v1"], ["creator-native", CREATOR_NATIVE_GEOMETRY_KEY]]) {
+    const control = document.getElementById(id) as HTMLInputElement;
+    control.checked = readBooleanPreference(key, false);
+    control.onchange = async () => {
+      control.disabled = true;
+      writeBooleanPreference(key, control.checked);
+      try { await avatarScene.refreshLocalAssets(); }
+      catch { control.checked = !control.checked; writeBooleanPreference(key, control.checked); setStatus("Could not apply renderer setting.", "error"); }
+      finally { control.disabled = false; }
+    };
+  }
+  const bodyStyle = savedBodyStyle();
+  if (bodyModelSelect) bodyModelSelect.value = bodyStyle;
+  void avatarScene.setBodyStyle(bodyStyle);
   initializeAutoBlink();
   initializeMirrorTracking();
   initializeTrackingSource();
@@ -737,14 +903,13 @@ expressionSelect?.addEventListener("change", () => {
   logRenderEvent("manual expression selected", { expressionIndex });
 });
 
-for (const input of blinkModeInputs) {
-  input.addEventListener("change", () => {
-    if (!input.checked || !isBlinkMode(input.value)) return;
-    writeStringPreference(BLINK_MODE_STORAGE_KEY, input.value);
-    applyBlinkMode(input.value);
-    logRenderEvent("blink mode changed", { mode: input.value });
-  });
-}
+blinkModeSelect.addEventListener("change", () => {
+  const mode = blinkModeSelect.value;
+  if (!isBlinkMode(mode)) return;
+  writeStringPreference(BLINK_MODE_STORAGE_KEY, mode);
+  applyBlinkMode(mode);
+  logRenderEvent("blink mode changed", { mode });
+});
 
 for (const input of [blinkRateInput, blinkDurationInput]) {
   input?.addEventListener("input", () => {
@@ -754,13 +919,17 @@ for (const input of [blinkRateInput, blinkDurationInput]) {
   });
 }
 
-trackingSourceSelect?.addEventListener("change", () => {
-  const source = getTrackingSource();
-  writeStringPreference(TRACKING_SOURCE_STORAGE_KEY, source);
-  showTrackingSourceFields(source);
-  applyBlinkMode(blinkMode);
-  logRenderEvent("tracking source changed", { source });
-});
+for (const input of trackingSources) {
+  input.addEventListener("change", () => {
+    const source = getTrackingSource();
+    writeStringPreference(TRACKING_SOURCE_STORAGE_KEY, source);
+    showTrackingSourceFields(source);
+    applyBlinkMode(blinkMode);
+    if (avatarLoaded && avatarHasExpressionVariants) setTrackingStatus("Ready to start tracking.", "success");
+    if (source === "camera") void refreshCameraList({ primePermission: true });
+    logRenderEvent("tracking source changed", { source });
+  });
+}
 
 mirrorTrackingInput?.addEventListener("change", () => {
   const enabled = mirrorTrackingInput.checked;
@@ -768,6 +937,53 @@ mirrorTrackingInput?.addEventListener("change", () => {
   expressionPipeline.setMirrorTracking(enabled);
   logRenderEvent("mirror tracking toggled", { enabled });
 });
+
+const hatStatus = document.querySelector<HTMLElement>("#hat-status")!;
+
+const shineFiles = document.querySelector<HTMLInputElement>("#shine-files")!;
+const shineLoad = document.querySelector<HTMLButtonElement>("#shine-load")!;
+const shineReset = document.querySelector<HTMLButtonElement>("#shine-reset")!;
+const shineStatus = document.querySelector<HTMLElement>("#shine-status")!;
+
+function showMaskCount() {
+  const count = Object.keys(readMasks()).length;
+  const defaults = bundledMaskCount() ? "14 eye shine styles included" : "Using built-in shapes";
+  shineStatus.textContent = count ? `${count} of 14 custom styles` : defaults;
+  shineReset.disabled = !count;
+}
+
+async function updateShineMasks(files: File[] | null) {
+  const previous = readMasks();
+  shineLoad.disabled = shineReset.disabled = true;
+  let message = "Choose valid 64×64 eyeShine PNGs numbered 1 to 14.";
+  try {
+    const next = files ? { ...previous, ...await decodeMasks(files) } : {};
+    message = "Could not save eye shine masks locally.";
+    saveMasks(next);
+    try {
+      await avatarScene.refreshLocalAssets();
+    } catch {
+      message = "Could not refresh eye shine.";
+      saveMasks(previous);
+      throw new Error(message);
+    }
+    showMaskCount();
+  } catch {
+    showMaskCount();
+    shineStatus.textContent = message;
+  } finally {
+    shineLoad.disabled = false;
+  }
+}
+
+showMaskCount();
+shineLoad.addEventListener("click", () => shineFiles.click());
+shineFiles.addEventListener("change", () => {
+  const files = Array.from(shineFiles.files ?? []);
+  shineFiles.value = "";
+  if (files.length) void updateShineMasks(files);
+});
+shineReset.addEventListener("click", () => void updateShineMasks(null));
 
 shadingStyleSelect?.addEventListener("change", () => {
   const style = shadingStyleSelect.value;
@@ -787,12 +1003,63 @@ upperBodyFollowInput?.addEventListener("change", () => {
   writeBooleanPreference(UPPER_BODY_FOLLOW_STORAGE_KEY, enabled);
 });
 
-bodyVisibleInput?.addEventListener("change", () => {
-  const visible = bodyVisibleInput.checked;
+function savedBodyStyle(): BodyStyle {
+  const style = readStringPreference(BODY_MODEL_STORAGE_KEY);
+  return style && Array.from(bodyModelSelect?.options ?? []).some(o => o.value === style)
+    ? style as BodyStyle : "stock";
+}
+
+bodyModelSelect?.addEventListener("change", async () => {
+  const style = bodyModelSelect.value as BodyStyle;
+  bodyModelSelect.disabled = true;
+  try {
+    await avatarScene.setBodyStyle(style);
+    writeStringPreference(BODY_MODEL_STORAGE_KEY, style);
+  } catch (error) {
+    console.error("[MiiTuber] body change failed", error);
+    const previous = savedBodyStyle();
+    bodyModelSelect.value = previous;
+    void avatarScene.setBodyStyle(previous);
+    setStatus("Could not switch body model.", "error");
+  } finally {
+    bodyModelSelect.disabled = false;
+  }
+});
+
+idleSway.addEventListener("change", () => {
+  avatarScene.setIdleSway(idleStrength(Number(idleSway.value)));
+  writeJsonPreference(IDLE_SWAY_STORAGE_KEY, idleStrength(Number(idleSway.value)));
+});
+playGesture.addEventListener("click", () => {
+  if (!avatarScene.playGesture(gesture.value)) setStatus("Gesture unavailable for this avatar.", "error");
+});
+
+bodyStyleSelect?.addEventListener("change", () => {
+  const style = parseBodyStyle(bodyStyleSelect.value);
+  try {
+    avatarScene.setOutfit(style);
+    writeStringPreference(BODY_STYLE_STORAGE_KEY, style);
+  } catch {
+    bodyStyleSelect.value = parseBodyStyle(readStringPreference(BODY_STYLE_STORAGE_KEY));
+    setStatus("Could not switch body style.", "error");
+  }
+});
+
+bodyVisibleInput?.addEventListener("change", () => saveBodyVisibility(bodyVisibleInput.checked));
+
+document.querySelector("#full-body")?.addEventListener("click", () => {
+  saveBodyVisibility(true);
+  avatarScene.resetCameraView();
+  document.querySelector<HTMLButtonElement>('[data-close="avatar"]')?.click();
+});
+
+function saveBodyVisibility(visible: boolean) {
+  if (bodyVisibleInput) bodyVisibleInput.checked = visible;
   avatarScene.setBodyVisible(visible);
+  syncMotionControls();
   writeBooleanPreference(BODY_VISIBLE_STORAGE_KEY, visible);
   logRenderEvent("body visibility toggled", { visible });
-});
+}
 
 transparentBackgroundInput?.addEventListener("change", () => {
   updateAvatarBackground();
@@ -1355,6 +1622,7 @@ async function startLipSync() {
 }
 
 function stopLipSync(message?: string) {
+  avatarPoseCoordinator.speech.reset();
   const microphoneWasDrivingMouth = getMouthOpenSource() !== "camera";
   if (lipSyncAnimationId !== null) {
     cancelAnimationFrame(lipSyncAnimationId);
@@ -1559,17 +1827,6 @@ function setIsolateMode(enabled: boolean) {
   document.documentElement.classList.toggle("capture-isolate", enabled);
   document.body.classList.toggle("capture-isolate", enabled);
 
-  if (enabled) {
-    for (const popover of Array.from(
-      document.querySelectorAll<HTMLElement>(".menu-popover"),
-    )) {
-      popover.hidden = true;
-    }
-    for (const item of menuItems) {
-      item.dataset.open = "false";
-    }
-  }
-
   if (isolateHintEl) {
     // Re-trigger the fade animation each time isolate mode is entered so the
     // "Press Esc to go back" prompt reappears; it fades fully out on its own.
@@ -1713,7 +1970,7 @@ function getTourStorage() {
 
 function applyBodyIntensity(intensity: number) {
   if (upperBodyIntensityInput) upperBodyIntensityInput.value = String(intensity / 100);
-  if (upperBodyIntensityValue) upperBodyIntensityValue.value = `${(intensity / 100).toFixed(1)}×`;
+  if (upperBodyIntensityValue) upperBodyIntensityValue.value = `${(intensity / 100).toFixed(1)}\u00d7`;
   avatarScene.setUpperBodyIntensity(intensity);
 }
 
@@ -1722,6 +1979,11 @@ function syncBodyIntensityEnabled() {
 }
 
 function initializeBodyVisibleToggle() {
+  idleSway.value = String(idleStrength(readJsonPreference(IDLE_SWAY_STORAGE_KEY)));
+  avatarScene.setIdleSway(idleStrength(Number(idleSway.value)));
+  const style = parseBodyStyle(readStringPreference(BODY_STYLE_STORAGE_KEY));
+  if (bodyStyleSelect) bodyStyleSelect.value = style;
+  avatarScene.setOutfit(style);
   applyBodyIntensity(normalizeBodyIntensity(readJsonPreference(UPPER_BODY_INTENSITY_STORAGE_KEY)));
   const follow = readBooleanPreference(UPPER_BODY_FOLLOW_STORAGE_KEY, false);
   if (upperBodyFollowInput) upperBodyFollowInput.checked = follow;
@@ -1729,6 +1991,7 @@ function initializeBodyVisibleToggle() {
   avatarScene.setUpperBodyFollow(follow);
   const visible = readBooleanPreference(BODY_VISIBLE_STORAGE_KEY, true);
   if (bodyVisibleInput) bodyVisibleInput.checked = visible;
+  syncMotionControls();
   avatarScene.setBodyVisible(visible);
 }
 
@@ -1745,8 +2008,12 @@ function initializeAutoBlink() {
 
 function applyBlinkMode(mode: BlinkMode) {
   blinkMode = mode;
-  for (const input of blinkModeInputs) input.checked = input.value === mode;
-  if (blinkModeHintEl) blinkModeHintEl.textContent = BLINK_MODE_HINTS[mode];
+  blinkModeSelect.value = mode;
+  if (blinkModeHintEl) {
+    blinkModeHintEl.textContent = getTrackingSource() === "mouse"
+      ? "Mouse tracking uses automatic blinks."
+      : BLINK_MODE_HINTS[mode];
+  }
   const autoDisabled = !autoBlinkActive();
   if (blinkRateInput) blinkRateInput.disabled = autoDisabled;
   if (blinkDurationInput) blinkDurationInput.disabled = autoDisabled;
@@ -1772,7 +2039,7 @@ function applyAutoBlinkOptions(options: AutoBlinkOptions) {
 function initializeTrackingSource() {
   const stored = readStringPreference(TRACKING_SOURCE_STORAGE_KEY);
   const source: TrackingSource = stored === "mouse" ? "mouse" : "camera";
-  if (trackingSourceSelect) trackingSourceSelect.value = source;
+  for (const input of trackingSources) input.checked = input.value === source;
   showTrackingSourceFields(source);
   applyBlinkMode(blinkMode);
 }
@@ -1946,6 +2213,7 @@ function renderLibraryGrid() {
     fragment.append(createAvatarTile(avatar));
   }
   avatarGridEl.insertBefore(fragment, addAvatarTile);
+  void refreshLibraryThumbnails(avatars, ++libraryGeneration);
 }
 
 function createAvatarTile(avatar: LibraryAvatar) {
@@ -2023,6 +2291,7 @@ async function requestDeleteAvatar(avatar: LibraryAvatar) {
   if (!confirmed) return;
 
   removeAvatar(getLibraryStorage(), avatar.id);
+  sessionPortraits.delete(avatar.id);
   if (currentAvatarId === avatar.id) {
     currentAvatarId = null;
     if (tracking) stopTracking();
@@ -2172,39 +2441,21 @@ function wireLibraryControls() {
     renderLibraryGrid();
   });
 
-  menuItems.forEach((item, index) => {
-    item.addEventListener("click", () => {
-      const name = item.dataset.menu;
-      const popover = document.querySelector<HTMLElement>(
-        `.menu-popover[data-popover="${name}"]`,
-      );
-      if (!popover) return;
-      const willOpen = popover.hidden;
-      if (willOpen) {
-        openPopover(popover, index);
-        if (name === "tracking") {
-          void refreshCameraList({ primePermission: true });
-        }
-      } else {
-        popover.hidden = true;
-      }
-      item.dataset.open = String(willOpen);
-    });
+  wireInspector(document.querySelector<HTMLElement>(".inspector")!, (name) => {
+    if (name === "tracking" && getTrackingSource() === "camera") {
+      void refreshCameraList({ primePermission: true });
+    }
   });
-
-  for (const closeBtn of Array.from(
-    document.querySelectorAll<HTMLButtonElement>(".menu-popover__close[data-close]"),
-  )) {
-    closeBtn.addEventListener("click", () => {
-      const name = closeBtn.dataset.close;
-      const popover = document.querySelector<HTMLElement>(
-        `.menu-popover[data-popover="${name}"]`,
-      );
-      if (popover) popover.hidden = true;
-      const item = menuItems.find((entry) => entry.dataset.menu === name);
-      if (item) item.dataset.open = "false";
-    });
-  }
+  // Opening a workspace must never ask for camera access on its own.
+  const requestCameraList = () => {
+    if (!tracking && !cameraSelect?.options[1]?.value) {
+      void refreshCameraList({ primePermission: true });
+    }
+  };
+  cameraSelect?.addEventListener("pointerdown", requestCameraList);
+  cameraSelect?.addEventListener("keydown", event => {
+    if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) requestCameraList();
+  });
 }
 
 function openImportModal() {
@@ -2269,7 +2520,9 @@ async function handleImportFile() {
     }
 
     if (fileInput?.files?.[0] !== file) return;
-    pendingImport = { bytes, thumbnailDataUrl };
+    // A portrait with a session model belongs only in the visible grid.
+    const slot = modernHatSlot(parsed);
+    pendingImport = { bytes, thumbnailDataUrl: localHat(slot) ? null : thumbnailDataUrl, slot };
     renderImportPreview(thumbnailDataUrl);
     const defaultName = file.name.replace(/\.[^.]+$/, "");
     if (importNameInput) {
@@ -2277,8 +2530,12 @@ async function handleImportFile() {
       importNameInput.value = sanitizeName(defaultName);
     }
     if (importSaveButton) importSaveButton.disabled = false;
-    if (parsed.omitted.length) {
-      const details = parsed.omitted.join(", ");
+    const renderedOutfit = savedBodyStyle() === "miitomo" && hasClothes()
+      && hasOutfit(parsed.accessories?.outfit, parsed.accessories?.outfitVariant);
+    const missing = parsed.omitted.filter(detail => detail !== "outfit" || !renderedOutfit);
+    if (slot > 9 && !localHat(slot) && !HAT_CATALOG[slot - 1]) missing.push("hat (local model unavailable)");
+    if (missing.length) {
+      const details = missing.join(", ");
       setImportStatus(`MiiTuber keeps the original file but cannot display these details (${details}).`);
     } else if (thumbnailDataUrl) {
       setImportStatus("Looks good. Name it and save.", "success");
@@ -2315,6 +2572,7 @@ function saveImportedAvatar() {
       name,
       bytes: pendingImport.bytes,
       thumbnailDataUrl: pendingImport.thumbnailDataUrl,
+      thumbnailStyle: thumbnailStyle(pendingImport.slot),
     });
     closeImportModal();
     renderLibraryGrid();
@@ -2335,23 +2593,67 @@ async function selectAvatar(id: string) {
   if (!avatar) return;
 
   if (tracking) stopTracking();
+  avatarPoseCoordinator.speech.reset();
   currentAvatarId = id;
   if (workspaceAvatarNameEl) workspaceAvatarNameEl.textContent = avatar.name;
   setAppMode("workspace");
   requestAnimationFrame(() => avatarScene.resize());
-  await renderAvatarBytes(avatar.bytes, avatar.name);
-
-  if (!avatar.thumbnailDataUrl) {
-    void backfillThumbnail(id, avatar.bytes);
-  }
+  fields.disabled = true;
+  editor.open = false;
+  editStatus.textContent = "";
+  editEmotion.value = String(FFLExpression.Surprise);
+  looks = avatar.expressions ?? {};
+  showLook();
+  await renderAvatarBytes(avatar.bytes, avatar.name, id, looks);
+  if (currentAvatarId === id) fields.disabled = !avatarLoaded;
 }
 
-async function backfillThumbnail(id: string, bytes: number[]) {
-  try {
-    const dataUrl = await renderMiiThumbnail(parseMiiImport(new Uint8Array(bytes)));
-    setAvatarThumbnail(getLibraryStorage(), id, dataUrl);
-  } catch (error) {
-    console.warn("[MiiTuber] thumbnail backfill failed", { error });
+let libraryGeneration = 0;
+// Keep a single portrait per avatar, discarded with the selected models.
+const sessionPortraits = new Map<string, { style: string; data: string }>();
+
+function modernHatSlot(parsed: ReturnType<typeof parseMiiImport>) {
+  return parsed.accessories?.modernCreator ? parsed.accessories.hatType : 0;
+}
+
+function thumbnailStyle(slot: number) {
+  const body = savedBodyStyle();
+  const style = [body, activeShadingStyle, body === "miitomo" && hasClothes()].join("/");
+  const toonPack = activeShadingStyle === "toon" && body in packStyles;
+  const native = (activeShadingStyle === "toon" || activeShadingStyle === "wiiu")
+    && readBooleanPreference(CREATOR_NATIVE_GEOMETRY_KEY, false);
+  return style + (slot ? "/hats-v2" : "") + (toonPack ? "/toon-pack-v1" : "")
+    + (native ? "/native-v1" : "") + (ghostPreviewEnabled() ? "/ghost-v1" : "");
+}
+
+// Refresh stale portraits serially while the library is visible. Keep the
+// previous image until its replacement is ready, including on storage errors.
+async function refreshLibraryThumbnails(avatars: LibraryAvatar[], generation: number) {
+  const stale = () => generation !== libraryGeneration || !appShellEl?.classList.contains("mode-library");
+  for (const avatar of avatars) {
+    if (stale()) return;
+    try {
+      const parsed = parseMiiImport(new Uint8Array(avatar.bytes));
+      const slot = modernHatSlot(parsed);
+      const model = localHat(slot);
+      const style = thumbnailStyle(slot);
+      const previous = avatar.thumbnailStyle ?? "stock/wiiu/false";
+      if (!model && avatar.thumbnailDataUrl && previous === style) continue;
+      const cached = model && sessionPortraits.get(avatar.id);
+      const data = cached && cached.style === style ? cached.data : await renderMiiThumbnail(parsed);
+      if (stale() || style !== thumbnailStyle(slot) || model !== localHat(slot)) return;
+      if (model) sessionPortraits.set(avatar.id, { style, data });
+      else setAvatarThumbnail(getLibraryStorage(), avatar.id, data, style);
+      const thumb = avatarGridEl?.querySelector(`[data-avatar-id="${CSS.escape(avatar.id)}"] .avatar-tile__thumb`);
+      if (thumb) {
+        const image = new Image();
+        image.src = data;
+        image.alt = avatar.name;
+        thumb.replaceChildren(image);
+      }
+    } catch (error) {
+      console.warn("[MiiTuber] thumbnail refresh failed", { error });
+    }
   }
 }
 
@@ -2362,19 +2664,24 @@ async function renderMiiThumbnail(parsed: ReturnType<typeof parseMiiImport>): Pr
     ffl,
     parsed.renderBytes,
     parsed.accessories,
+    savedBodyStyle(),
+    activeShadingStyle,
   );
 }
 
-async function renderAvatarBytes(miiBytes: number[], name: string) {
+async function renderAvatarBytes(miiBytes: number[], name: string, id: string, expressions: ExpressionLooks) {
   try {
     const ffl = await getFflContext();
+    if (id !== currentAvatarId) return;
     setStatus("Rendering with in-process FFL.js...");
     const parsed = parseMiiImport(new Uint8Array(miiBytes));
     const loadResult = await avatarScene.loadModelFromMiiBytes(
       parsed.renderBytes,
       ffl,
       parsed.accessories,
+      expressions,
     );
+    if (id !== currentAvatarId) return;
     const expressionIndex = applyExpressionPose(FFLExpression.Normal, {
       pitch: 0,
       yaw: 0,
@@ -2398,7 +2705,7 @@ async function renderAvatarBytes(miiBytes: number[], name: string) {
     setStatus("");
     setTrackingStatus(
       loadResult.expressionCount > 0
-        ? "Ready to start webcam tracking."
+        ? "Ready to start tracking."
         : "Tracking needs supported avatar expressions.",
       loadResult.expressionCount > 0 ? "success" : "error",
     );
