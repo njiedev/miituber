@@ -50,3 +50,8 @@ bridge/*.png
 *.njsproj
 *.sln
 *.sw?
+
+# Local release evidence and private comparison artwork
+.release-local/
+creator-assets.zip
+qa-packs.zip
