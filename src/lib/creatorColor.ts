@@ -21,6 +21,11 @@ const palette = [
 export function creatorColor(index: number): Color {
   // Common black has a small lift for shaded surfaces.
   if (index === 8) return new Color(0.05, 0.05, 0.06);
+  return creatorMaskColor(index);
+}
+
+// OpenMii's COMMON_COLOR_TABLE uses true black for masks and hair tips.
+export function creatorMaskColor(index: number): Color {
   const rgb = palette[index];
   return new Color((rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255);
 }

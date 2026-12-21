@@ -94,6 +94,17 @@ function creator(length = 128) {
 }
 
 describe("Creator imports", () => {
+  it("retains trouser fallback priority independently of explicit dyes", () => {
+    const data = creator(140);
+    data[86] = data[121] = data[122] = 1;
+    data[117] = 22;
+    expect(parseMiiImport(data).accessories).toMatchObject({ pants: 22, pantsStatus: "special" });
+    data[121] = 0;
+    expect(parseMiiImport(data).accessories?.pantsStatus).toBe("transferred");
+    data[122] = 0;
+    expect(parseMiiImport(data).accessories?.pantsStatus).toBe("favorite");
+  });
+
   it("maps every Studio field without reducing the palette or modifying the file", () => {
     const data = creator();
     const parsed = parseMiiImport(data);
@@ -108,7 +119,7 @@ describe("Creator imports", () => {
 
   it.each([132, 134, 135, 138, 140])("preserves all %i bytes through library reload", length => {
     const data = creator(length);
-    Object.assign(data, { 85: 0, 97: 11, 98: 56, 99: 8, 117: 99, 120: 2, 130: 32 });
+    Object.assign(data, { 85: 0, 97: 11, 98: 56, 99: 8, 117: 99, 120: 2, 125: 52, 130: 32 });
     const parsed = parseMiiImport(data);
     const saved = serializeLibrary([{
       id: "test", name: "Artist", createdAt: 0, thumbnailDataUrl: null,
@@ -117,8 +128,8 @@ describe("Creator imports", () => {
     const restored = parseMiiImport(Uint8Array.from(parseLibrary(saved)[0].bytes));
     expect(restored).toEqual(parsed);
     expect(restored.accessories).toEqual({
-      hatType: 9, hatColor: 11, hatCommonColor: 56, facePaint: 0,
-      shirt: 2, pants: 99, rightEye: 32,
+      modernCreator: true, hatType: 9, hatColor: 11, mirrorHat: true, hatCommonColor: 56, facePaint: 0,
+      shirt: 2, pants: 99, shoes: 52, rightEye: 32,
     });
   });
 
@@ -126,7 +137,7 @@ describe("Creator imports", () => {
     const data = creator();
     data[81] = 109;
     expect(parseMiiImport(data).renderBytes[17]).toBe(0);
-    for (let id = 0; id < 9; id++) {
+    for (let id = 0; id < 53; id++) {
       data[99] = id;
       expect(parseMiiImport(data).accessories).toMatchObject({
         facePaint: 99, hatType: id + 1, hatColor: null,
@@ -136,11 +147,96 @@ describe("Creator imports", () => {
     expect(parseMiiImport(data).accessories?.hatType).toBe(0);
   });
 
+  it.each([
+    [0, undefined, undefined], [1, 12, 90], [2, 12, undefined], [3, undefined, 90],
+  ])("maps sclera mode %i to viewer order", (mode, left, right) => {
+    const data = creator(140);
+    Object.assign(data, { 75: 12, 123: mode, 130: 90 });
+    const { accessories, omitted } = parseMiiImport(data);
+    expect(omitted).toEqual([]);
+    expect(accessories).toMatchObject({ leftSclera: left, rightSclera: right, rightEye: 90 });
+  });
+
+  it("suppresses black sclera except for personality 24 and inherits the primary iris", () => {
+    const data = creator();
+    Object.assign(data, { 75: 8, 123: 1 });
+    expect(parseMiiImport(data).accessories?.leftSclera).toBeUndefined();
+    data[118] = 24;
+    expect(parseMiiImport(data).accessories).toMatchObject({ leftSclera: 8, rightSclera: 8 });
+  });
+
+  it("defaults missing or zero tip axes as a pair and preserves palette zero", () => {
+    for (const size of [132, 134, 135, 140]) {
+      const data = creator(size);
+      data[129] = 0;
+      if (size >= 134) data[133] = 7;
+      if (size >= 135) data[134] = 0;
+      expect(parseMiiImport(data).accessories?.hairTip).toEqual({ color: 0, x: 4, y: 4 });
+    }
+  });
+
+  it.each([[0, undefined], [1, -24], [4, undefined], [7, 24], [255, undefined]])(
+    "maps Creator mouth rotation %i in eight-degree steps", (offset, angle) => {
+      const data = creator(132);
+      data[128] = offset!;
+      expect(parseMiiImport(data).accessories?.mouthAngle).toBe(angle);
+    },
+  );
+
+  it("preserves tertiary color without inventing a visible trim mask", () => {
+    const data = creator(140);
+    Object.assign(data, { 99: 2, 127: 0, 128: 8 });
+    expect(parseMiiImport(data).originalBytes[127]).toBe(0);
+    expect(parseMiiImport(data).omitted).toEqual(["extra hat colors", "mouth rotation"]);
+    data[99] = 5;
+    expect(parseMiiImport(data).omitted).toContain("extra hat colors");
+  });
+
+  it("retains extended mask colors and hair pigments independently of the session", () => {
+    const data = creator(140);
+    Object.assign(data, { 99: 49, 126: 0, 127: 99 });
+    const before = data.slice();
+    expect(parseMiiImport(data).accessories).toMatchObject({
+      hatType: 50, hatHairColor: 99, hatBand: 0, hatTrim: 99,
+    });
+    expect(data).toEqual(before);
+    data[99] = 50;
+    expect(parseMiiImport(data).accessories?.hatTrim).toBeUndefined();
+    expect(parseMiiImport(data).omitted).toContain("extra hat colors");
+    data[99] = 52;
+    data[127] = 100;
+    expect(parseMiiImport(data).omitted).toEqual(["hat trim"]);
+  });
+
+  it("handles modeled hat bands, shine styles and positioned gradients", () => {
+    const data = creator(140);
+    Object.assign(data, { 99: 6, 126: 51, 129: 45, 131: 14, 133: 2, 134: 7 });
+    expect(parseMiiImport(data).accessories).toMatchObject({
+      hatBand: 51, eyeShine: 14, hairTip: { color: 45, x: 2, y: 7 },
+    });
+    Object.assign(data, { 99: 0, 123: 14, 129: 100, 131: 15 });
+    expect(parseMiiImport(data).omitted).toEqual([
+      "extra hat colors", "eye whites", "eye shine", "hair tips",
+    ]);
+  });
+
+  it("reads outfit alternate zero only when the extended field is present", () => {
+    for (const size of [128, 132, 134, 135, 138, 140]) {
+      const data = creator(size);
+      data[124] = 0;
+      expect(parseMiiImport(data).accessories?.outfitVariant).toBeUndefined();
+      if (size >= 134) {
+        data[132] = 0;
+        expect(parseMiiImport(data).accessories?.outfitVariant).toBe(0);
+      }
+    }
+  });
+
   it("reports unsupported extras without treating them as asset paths or colors", () => {
     const data = creator();
-    Object.assign(data, { 99: 9, 101: 0, 120: 254, 124: 7 });
+    Object.assign(data, { 99: 53, 101: 0, 120: 254, 124: 7, 125: 100 });
     const parsed = parseMiiImport(data);
-    expect(parsed.omitted).toEqual(["hat", "accessory", "outfit", "shirt color"]);
+    expect(parsed.omitted).toEqual(["hat", "accessory", "outfit", "shoe color", "shirt color"]);
     expect(parsed.accessories?.shirt).toBeUndefined();
     expect(parsed.accessories?.hatType).toBe(0);
   });
@@ -154,5 +250,29 @@ describe("Creator imports", () => {
 
   it("rejects truncated Creator input even when it matches a native length", () => {
     expect(() => parseMiiImport(creator().slice(0, 96), "test.MIIC")).toThrow(/\.ffsd/);
+  });
+});
+
+describe("Creator body accessories", () => {
+  it.each([138, 140])("decodes extended color fields in %i bytes", length => {
+    const data = creator(length);
+    data[101] = 7;
+    data.set([45, 12, 255], 135);
+    if (length === 140) data[138] = 2;
+    const result = parseMiiImport(data, "demo.miic");
+    expect(result.omitted).not.toContain("accessory");
+    expect(result.accessories?.acce).toEqual({
+      id: 7, primary: { kind: "common", index: 34 }, secondary: 12, tertiary: null,
+      variant: length === 140 ? 2 : -1,
+    });
+  });
+  it("does not invent an accessory for shorter files or unknown models", () => {
+    for (const length of [128, 135, 140]) {
+      const data = creator(length);
+      data[101] = length === 140 ? 254 : 4;
+      const result = parseMiiImport(data);
+      expect(result.accessories?.acce).toBeUndefined();
+      expect(result.omitted).toContain("accessory");
+    }
   });
 });

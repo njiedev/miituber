@@ -1,3 +1,6 @@
+import { ACCE_CATALOG } from "./miicCatalog";
+import { MODERN_HAT_COUNT } from "./hatPack";
+
 /** Old OSS Mii Creator exports: Ver3StoreData + NfpStoreDataExtention. */
 const MIIC_LEGACY_SIZES = new Set([104, 106, 108]);
 
@@ -7,17 +10,43 @@ const MIIC_HAT_COLOR_OFFSET = 0x69;
 const MIIC_HAT_COUNT = 9;
 const FAVORITE_COLOR_COUNT = 12;
 
+export type ItemColor = { kind: "favorite" | "common"; index: number } | null;
+export type AcceChoice = {
+  id: number;
+  primary: ItemColor;
+  secondary: number | null;
+  tertiary: number | null;
+  variant: number;
+};
+
 /** Custom items a Mii Creator file selects on top of the base Mii. */
 export type MiiAccessories = {
-  /** Mii Creator hat ID, 1-9, or 0 for other cosmetics. */
+  acce?: AcceChoice;
+  modernCreator?: true;
+  ghost?: true;
+  /** Mii Creator hat ID, 1-9 legacy or 1-53 modern, or 0 for other cosmetics. */
   hatType: number;
   /** Favorite-color index (0-11) for the hat, or null to use the Mii's own. */
   hatColor: number | null;
   hatCommonColor?: number;
+  eyeShine?: number;
+  mouthAngle?: number;
+  /** Only modern hats follow hair flip. Undefined keeps the legacy fit. */
+  mirrorHat?: boolean;
+  hatBand?: number;
+  hatTrim?: number;
+  hatHairColor?: number;
+  hairTip?: { color: number; x: number; y: number };
+  leftSclera?: number;
+  rightSclera?: number;
   facePaint?: number;
   shirt?: number;
   rightEye?: number;
   pants?: number;
+  pantsStatus?: "special" | "transferred" | "favorite";
+  shoes?: number;
+  outfit?: number;
+  outfitVariant?: number;
 };
 
 /** Thrown for recognized-but-unsupported formats; message is user-facing. */
@@ -71,6 +100,12 @@ export function normalizeMiiBytes(bytes: Uint8Array): Uint8Array {
   return bytes;
 }
 
+// Single-channel swatches use cap modulation. Layered masks can have
+// empty channels, so only report dyes where the verified mask has coverage.
+export function layeredHat(slot: number) {
+  return slot > 0 && ![1, 2, 4, 5, 6, 8, 9, 15, 19, 20, 27, 33, 40, 42, 44, 48].includes(slot);
+}
+
 function creatorCosmetics(bytes: Uint8Array, omitted: string[]): MiiAccessories {
   const selected = (offset: number) => offset < bytes.length && bytes[offset] !== 255;
   function color(offset: number, label: string, count = 100) {
@@ -80,23 +115,62 @@ function creatorCosmetics(bytes: Uint8Array, omitted: string[]): MiiAccessories 
     return undefined;
   }
   // Modern hats are zero-based. The existing GLBs and legacy IDs start at 1.
-  const hatType = bytes[99] < MIIC_HAT_COUNT ? bytes[99] + 1 : 0;
+  const hatType = bytes[99] < MODERN_HAT_COUNT ? bytes[99] + 1 : 0;
   if (selected(99) && !hatType) omitted.push("hat");
-  if (hatType && (selected(126) || selected(127))) omitted.push("extra hat colors");
-  if (selected(101)) omitted.push("accessory");
+  const hasBand = layeredHat(hatType) && ![38, 39].includes(hatType);
+  const hasTrim = hasBand && ![3, 7, 13, 23, 30, 34, 36, 43, 51].includes(hatType);
+  if (hatType && ((!hasBand && selected(126)) || (!hasTrim && selected(127)))) omitted.push("extra hat colors");
+  let acce: AcceChoice | undefined;
+  if (selected(101)) {
+    if (bytes.length >= 138 && ACCE_CATALOG[bytes[101]]) {
+      const dye = bytes[135];
+      acce = {
+        id: bytes[101],
+        primary: dye < 12 ? { kind: "favorite", index: dye }
+          : dye < 111 ? { kind: "common", index: dye - 11 } : null,
+        secondary: bytes[136] < 100 ? bytes[136] : null,
+        tertiary: bytes[137] < 100 ? bytes[137] : null,
+        variant: selected(138) ? bytes[138] : -1,
+      };
+    } else omitted.push("accessory");
+  }
   if (selected(124)) omitted.push("outfit");
-  if (selected(125)) omitted.push("shoes");
-  if (selected(123) && bytes[123]) omitted.push("eye whites");
-  if (selected(131)) omitted.push("eye shine");
-  if (selected(128) && bytes[128] !== 4) omitted.push("mouth rotation");
-  if (selected(129)) omitted.push("hair tips");
+  // OpenMii char-model.js, mask slots 0 and 1 in viewer order. Black
+  // primary eyes suppress both sclera tints except for personality 24.
+  const mode = color(123, "eye whites", 4);
+  const tint = bytes[75] !== 8 || bytes[118] === 24;
+  const rightEye = color(130, "alternate eye color");
+  const eyeShine = color(131, "eye shine", 15);
+  const rotation = color(128, "mouth rotation", 8) || 4;
+  const tip = color(129, "hair tips");
+  const positioned = bytes.length >= 135 && bytes[133] !== 0 && bytes[134] !== 0;
+  const x = positioned ? bytes[133] : 4;
+  const y = positioned ? bytes[134] : 4;
+  if (tip !== undefined && (x > 7 || y > 7)) omitted.push("hair tip position");
   return {
+    modernCreator: true,
+    acce,
+    ghost: bytes[118] === 24 ? true : undefined,
     hatType,
     hatColor: hatType ? color(97, "hat color", FAVORITE_COLOR_COUNT) ?? null : null,
     hatCommonColor: hatType ? color(98, "hat tint") : undefined,
     facePaint: bytes[81] > 9 ? bytes[81] - 10 : color(85, "face paint"),
-    rightEye: color(130, "alternate eye color"),
+    rightEye,
+    eyeShine: eyeShine || undefined,
+    mouthAngle: rotation === 4 ? undefined : (rotation - 4) * 8,
+    mirrorHat: hatType ? Boolean(bytes[95]) : undefined,
+    leftSclera: tint && (mode === 1 || mode === 2) ? bytes[75] : undefined,
+    rightSclera: tint && (mode === 1 || mode === 3) ? rightEye ?? bytes[75] : undefined,
+    hairTip: tip === undefined ? undefined : { color: tip, x: x > 7 ? 4 : x, y: y > 7 ? 4 : y },
+    hatHairColor: hatType === 50 || hatType === 52 ? bytes[94] : undefined,
+    hatTrim: hasTrim ? color(127, "hat trim") : undefined,
+    hatBand: hasBand ? color(126, "hat band") : undefined,
     pants: color(117, "pants color"),
+    pantsStatus: bytes[121] === 1 ? "special" : bytes[122] === 1 ? "transferred"
+      : bytes[86] === 1 ? "favorite" : undefined,
+    outfit: selected(124) ? bytes[124] : undefined,
+    outfitVariant: selected(132) ? bytes[132] : undefined,
+    shoes: color(125, "shoe color"),
     shirt: color(120, "shirt color"),
   };
 }
