@@ -5,7 +5,7 @@ Ticket T370, 2026-12-13.
 ## Summary
 
 - **Legacy `.miic` (106/108 bytes)**: the custom items are readable bytes, as guessed. Byte `0x68` is the hat ID (0 = none, 1-9) and `0x69` is the hat color (0 = the Mii's favorite color, otherwise favorite-color index + 1). MiiTuber now reads both and renders its own hat models.
-- **Current `.miic` (128 bytes)**: still undecoded. The live editor's JavaScript and assets are behind Mii Creator's login (anonymous requests get `401`), and no public 128-byte sample exists. MiiTuber still rejects these files with the existing "export as .ffsd" message.
+- **Modern .miic files** were still under investigation when these legacy notes were written. See [current Creator compatibility](../../MIIC.md) for the supported formats and catalog.
 - **Hats**: 9 items, all hat or head pieces (no clothing in the legacy format). Astra (`gpt-6.3-astra`) rebuilt them in Blender from reference renders. Results are below.
 
 ## Where the format comes from

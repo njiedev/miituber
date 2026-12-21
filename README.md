@@ -2,10 +2,7 @@
 
 <img width="1280" height="310" alt="New Project (1)" src="https://github.com/user-attachments/assets/047e1588-3a1e-4478-ae4e-c9119f5ce943" />
 
-
-
-
-> - Mii Creator imports support extended colors, face paint and nine hats. The preview lists omitted effects such as custom outfits. See [Creator compatibility](MIIC.md).
+> - Mii Creator imports support extended colors, face paint, hats and body accessories. The preview lists unsupported details. See [Creator compatibility](MIIC.md).
 > - macOS downloads unsigned, see instructions below
 
 MiiTuber is a free, open-source desktop app that turns Mii files into a live 3D VTuber for OBS.
@@ -50,6 +47,14 @@ Then import the file in MiiTuber and it's saved to your library.
 
 </details>
 
+## Mii Creator imports
+
+Choose **Add Avatar** and open a `.miic` file. MiiTuber reads the colors, hat and body accessory saved in the file. The preview lists details it cannot display. The library keeps your original file, including any unsupported items. To change the look, edit it in Creator and import the new file.
+
+Under **Avatar → Body model**, choose Original or Miitomo-inspired. Original also has City jacket and Plaza tunic styles. Creator clothing textures are separate from the `.miic` file and are unavailable in the standard build.
+
+Microphone lip sync automatically adds short mouth closures during sustained sounds. Camera-only tracking follows the jaw directly.
+
 ## Adding your Mii to OBS
 
 1. In MiiTuber, select the **checkerboard capture button** in the top bar. This hides the controls and makes the window transparent. Press **Escape** to restore the controls.
@@ -90,4 +95,4 @@ MiiTuber is open source under **AGPL-3.0**, built on the work of the Mii researc
 - [Mii Creator](https://mii.nxw.pw) by **kat21**
 - [MiiDataFiles](https://github.com/HEYimHeroic/MiiDataFiles) by **HEYimHeroic**
 
-MiiTuber is a fan project. It is not affiliated with, endorsed by, or sponsored by Nintendo. *Mii* is a trademark of Nintendo. No Nintendo assets are distributed with this software.
+MiiTuber is a fan project. It is not affiliated with, endorsed by, or sponsored by Nintendo. *Mii* is a trademark of Nintendo. The first-run Mii resource file is still provided separately.
