@@ -89,8 +89,8 @@ export async function updateHatPack(files: File[], refresh: () => Promise<void>)
       next.placements = JSON.parse(text)[50].hatPos;
       continue;
     }
-    const match = /^hat_(0[1-9]|[1-4]\d|5[0-2])\.glb$/i.exec(file.name);
-    const slot = /^Test579\.glb$/i.test(file.name) ? 53 : Number(match?.[1]);
+    const match = /^hat_(0[1-9]|[1-4]\d|5[0-3])\.glb$/i.exec(file.name);
+    const slot = Number(match?.[1]);
     if (!slot || next.models.has(slot)) throw new Error("Invalid hat file");
     const data = await file.arrayBuffer();
     if (await digest(data) !== hashes[slot - 1]) throw new Error("Unrecognized hat model");

@@ -1,14 +1,10 @@
+import assetUrl from "../assets/creator.zip?url";
 import { importBodyPack } from "./bodyPack";
 import { MODERN_HAT_COUNT, updateHatPack } from "./hatPack";
 import { decodeMasks, setBundledMasks } from "./shineMasks";
 import { creatorArchiveSha256 } from "./creatorArchive";
 
-// Normal builds use MiiTuber's own models. A private build can supply the
-// verified comparison archive without placing it in the public source tree.
-declare const __CREATOR_ARCHIVE_URL__: string | null;
-
-export async function loadCreatorAssets(assetUrl = __CREATOR_ARCHIVE_URL__) {
-  if (!assetUrl) return false;
+export async function loadCreatorAssets() {
   const response = await fetch(assetUrl);
   if (!response.ok) throw new Error("Cannot read bundled Creator assets");
   const data = await response.arrayBuffer();

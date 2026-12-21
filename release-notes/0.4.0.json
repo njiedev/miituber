@@ -2,8 +2,8 @@
   "version": "0.4.0",
   "title": "What’s New in MiiTuber 0.4.0",
   "items": [
-    "Added support for more **Mii Creator (.miic) files**. Import your Mii to bring over colors, face paint, supported hats and accessories.",
-    "Added **Body model** to the Avatar menu. Choose Original or Miitomo-inspired.",
+    "Added support for more **Mii Creator (.miic) files**. Import your colors, face paint, hats, accessories and outfits.",
+    "Added **Body model** to Avatar. Choose Miitomo, Wii, Wii U, Switch, StreetPass, Original or Miitomo-inspired. Miitomo shows your Creator outfits.",
     "Added **City jacket** and **Plaza tunic** for the Original body. Click Fit full body to see your whole Mii.",
     "Added **Toon** shading and **Customize expressions** to Avatar. Each Mii saves its own settings.",
     "Play a **Gesture** in Avatar or adjust **Idle sway** in Tracking.",
@@ -15,7 +15,7 @@
     "label": "Join the Discord",
     "url": "https://discord.gg/VN8v8QbsMt"
   },
-  "footnote": "Support for .miic versions 5–7 is experimental. Some hats and outfits may look different or be missing.",
+  "footnote": "Support for .miic versions 5–7 is experimental.",
   "imageUrl": "/update-modal-mii.gif",
   "previousVersion": "0.3.1",
   "presentation": "modal"

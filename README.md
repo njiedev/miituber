@@ -2,7 +2,7 @@
 
 <img width="1280" height="310" alt="New Project (1)" src="https://github.com/user-attachments/assets/047e1588-3a1e-4478-ae4e-c9119f5ce943" />
 
-> - Mii Creator imports support extended colors, face paint, hats and body accessories. The preview lists unsupported details. See [Creator compatibility](MIIC.md).
+> - Mii Creator imports support extended colors, face paint, hats, body accessories and outfits. The preview lists unsupported details. See [Creator compatibility](MIIC.md).
 > - macOS downloads unsigned, see instructions below
 
 MiiTuber is a free, open-source desktop app that turns Mii files into a live 3D VTuber for OBS.
@@ -49,9 +49,11 @@ Then import the file in MiiTuber and it's saved to your library.
 
 ## Mii Creator imports
 
-Choose **Add Avatar** and open a `.miic` file. MiiTuber reads the colors, hat and body accessory saved in the file. The preview lists details it cannot display. The library keeps your original file, including any unsupported items. To change the look, edit it in Creator and import the new file.
+Choose **Add Avatar** and open a `.miic` file. MiiTuber reads the colors, hat, body accessory and outfit saved in the file. The preview lists details it cannot display. The library keeps your original file, including any unsupported items. To change the look, edit it in Creator and import the new file.
 
-Under **Avatar → Body model**, choose Original or Miitomo-inspired. Original also has City jacket and Plaza tunic styles. Creator clothing textures are separate from the `.miic` file and are unavailable in the standard build.
+New profiles start with **Miitomo**, which shows Creator outfits. Switch bodies under **Avatar → Body model**. You can also choose Wii, Wii U, Switch, StreetPass, Original or Miitomo-inspired. Original has City jacket and Plaza tunic styles.
+
+MiiTuber includes the models, outfits, hats and eye shine. You only need the separate Mii resource file during first-time setup.
 
 Microphone lip sync automatically adds short mouth closures during sustained sounds. Camera-only tracking follows the jaw directly.
 

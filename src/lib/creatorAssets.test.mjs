@@ -34,22 +34,19 @@ describe("bundled Creator assets", () => {
     }
   });
 
-  it("uses the built-in catalog without a download in standard builds", async () => {
-    const fetchAsset = vi.fn();
-    vi.stubGlobal("fetch", fetchAsset);
-    expect(await loadCreatorAssets(null)).toBe(false);
-    expect(fetchAsset).not.toHaveBeenCalled();
-  });
-
-  const archive = process.env.MIITUBER_CREATOR_ARCHIVE;
-  if (archive) it("loads every model and wardrobe texture in the private comparison archive", async () => {
-    const data = await readFile(archive);
+  it("bundles every model and wardrobe texture with the application", async () => {
+    const data = await readFile("src/assets/creator.zip");
     const fetchAsset = vi.fn(async () => new Response(data));
     vi.stubGlobal("fetch", fetchAsset);
-    expect(await loadCreatorAssets("/assets/creator-assets.zip")).toBe(true);
+    expect(await loadCreatorAssets()).toBe(true);
     expect(fetchAsset).toHaveBeenCalledOnce();
-    expect(fetchAsset.mock.calls[0][0]).toContain("creator-assets");
+    expect(fetchAsset.mock.calls[0][0]).toMatch(/^\/.*creator.*\.zip$/);
     const files = unzipSync(data);
+    expect(Object.keys(files).sort()).toEqual([
+      "body.zip", "clothes.zip", "hat-model-info.json",
+      ...Array.from({ length: 53 }, (_, i) => "hat_" + String(i + 1).padStart(2, "0") + ".glb"),
+      ...Array.from({ length: 14 }, (_, i) => "eyeShine_" + (i + 1) + ".png"),
+    ].sort());
     const models = unzipSync(files["body.zip"]);
     expect(Object.keys(models)).toHaveLength(11);
     for (const style of Object.keys(packStyles)) {
@@ -84,9 +81,9 @@ describe("bundled Creator assets", () => {
 
   it("rejects missing or damaged resources before unpacking", async () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
-    await expect(loadCreatorAssets("/assets/creator-assets.zip")).rejects.toThrow("Cannot read bundled Creator assets");
+    await expect(loadCreatorAssets()).rejects.toThrow("Cannot read bundled Creator assets");
     vi.stubGlobal("fetch", async () => new Response("broken"));
-    await expect(loadCreatorAssets("/assets/creator-assets.zip")).rejects.toThrow("Unexpected bundled Creator assets");
+    await expect(loadCreatorAssets()).rejects.toThrow("Unexpected bundled Creator assets");
     await expect(importBodyPack([])).rejects.toThrow("Unsupported body pack");
   });
 });

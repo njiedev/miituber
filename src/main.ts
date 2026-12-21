@@ -707,7 +707,7 @@ void initializeMainWindow();
 async function initializeMainWindow() {
   const assetsReady = loadCreatorAssets().catch(error => {
     console.warn("Could not load bundled Creator assets", error);
-    return null;
+    return false;
   });
   await initializeTuningProfilePersistence();
   populateExpressionSelect();
@@ -721,10 +721,7 @@ async function initializeMainWindow() {
     if (!readStringPreference(BODY_MODEL_STORAGE_KEY)) writeStringPreference(BODY_MODEL_STORAGE_KEY, "miitomo");
     showMaskCount();
   } else {
-    const builtInHats = Object.keys(HAT_CATALOG).length;
-    hatStatus.textContent = hasCreatorAssets === null
-      ? "Could not load extra Creator assets. Using built-in models."
-      : builtInHats + " hats included";
+    hatStatus.textContent = "Could not load Creator assets. Using fallback models.";
   }
   if (isRunningInTauri() && readJsonPreference(CREATOR_NATIVE_GEOMETRY_KEY) === null) {
     writeBooleanPreference(CREATOR_NATIVE_GEOMETRY_KEY, true);

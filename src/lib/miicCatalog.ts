@@ -1,10 +1,7 @@
 /**
- * Mii Creator's current hat and accessory catalog (0-based IDs as stored in
- * .miic files), limited to the items MiiTuber ships its own models for.
- * Generated from the editor's client code; see assets-src/accessories/FINDINGS.md.
- *
- * Not recreated (characters from other franchises): hats 10 (Boo Crown), 15 (Pikmin), 17 (Boo Hat), 21 (Rabbid Ears), 29 (Toad), 52 (Hammer Helmet);
- * accessory 2 (Shell). Those IDs render nothing.
+ * Fallback models for modern Creator files, indexed by zero-based ID.
+ * The bundled hat pack covers all 53 styles. The fallback set omits hats
+ * 10, 15, 17, 21, 29 and 52. Body accessory 2 is unsupported.
  */
 
 export type HatHead = "hat" | "normal";

@@ -5,26 +5,17 @@ import { defineConfig } from "vite";
 import { creatorArchiveSha256 } from "./src/lib/creatorArchive";
 
 const host = process.env.TAURI_DEV_HOST;
-const archive = process.env.MIITUBER_CREATOR_ARCHIVE;
-if (archive && process.env.CI) {
-  throw new Error("Private Creator assets cannot be bundled in CI.");
-}
-const archiveName = "assets/creator-assets.zip";
+const archive = new URL("./src/assets/creator.zip", import.meta.url);
 
-// https://vite.dev/config/
-export default defineConfig(({ command }) => ({
-  define: { __CREATOR_ARCHIVE_URL__: archive && command === "build" ? JSON.stringify("/" + archiveName) : "null" },
-  plugins: archive ? [{
-    name: "private-creator-archive",
-    apply: "build",
+export default defineConfig({
+  plugins: [{
+    name: "verify-creator-assets",
     buildStart() {
-      const source = readFileSync(archive);
-      if (createHash("sha256").update(source).digest("hex") !== creatorArchiveSha256) {
-        this.error("Unexpected Creator archive. Build cancelled before bundling.");
+      if (createHash("sha256").update(readFileSync(archive)).digest("hex") !== creatorArchiveSha256) {
+        this.error("Creator assets do not match the release manifest.");
       }
-      this.emitFile({ type: "asset", fileName: archiveName, source });
     },
-  }] : [],
+  }],
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
@@ -46,4 +37,4 @@ export default defineConfig(({ command }) => ({
       ignored: ["**/src-tauri/**"],
     },
   },
-}));
+});
