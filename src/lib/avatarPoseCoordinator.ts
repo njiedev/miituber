@@ -3,6 +3,7 @@ import {
   type ExpressionPipelineFrame,
   type MouthOpenSource,
 } from "./expressionPipeline";
+import { SpeechCycle } from "./speech";
 import type { BlendshapeCategory } from "./types";
 
 export type CameraPoseInput = {
@@ -19,6 +20,7 @@ export type CameraPoseInput = {
  * composed with the held facial expression.
  */
 export class AvatarPoseCoordinator {
+  readonly speech = new SpeechCycle();
   private blendshapes: BlendshapeCategory[] = [];
   private transformMatrix: Float32Array | undefined;
   private faceDetected = false;
@@ -66,6 +68,7 @@ export class AvatarPoseCoordinator {
   }
 
   reset() {
+    this.speech.reset();
     this.blendshapes = [];
     this.transformMatrix = undefined;
     this.faceDetected = false;
@@ -79,12 +82,14 @@ export class AvatarPoseCoordinator {
     externalMouthOpenScore: number,
     mouthOpenSource: MouthOpenSource,
   ): ExpressionPipelineFrame {
-    return this.pipeline.processFrame(
+    const frame = this.pipeline.processFrame(
       this.blendshapes,
       this.transformMatrix,
       nowMs,
       externalMouthOpenScore,
       mouthOpenSource,
     );
+    frame.expressionIndex = this.speech.update(frame, nowMs, mouthOpenSource);
+    return frame;
   }
 }
