@@ -590,23 +590,24 @@
            close/cancel: it is mandatory. -->
       <dialog class="modal modal--resource-gate" id="resource-gate" aria-labelledby="resource-gate-title">
         <div class="modal__header">
-          <h2 id="resource-gate-title">One-time setup: add the Mii resource file</h2>
+          <h2 id="resource-gate-title">Mii resource setup guide</h2>
         </div>
         <div class="modal__body">
-          <p>MiiTuber saves a local copy of the models and textures it needs to render Miis.</p>
+          <p>MiiTuber uses Nintendo’s Mii models and textures. We can’t include them for copyright reasons, so you’ll need to add the file once.</p>
           <ol class="resource-gate__steps">
-            <li>Open the setup guide and download the Miitomo ZIP from the Internet Archive.</li>
-            <li>Extract the ZIP to a folder.</li>
-            <li>Choose <strong>AFLResHigh_2_3.dat</strong> from that folder.</li>
+            <li>
+              <a id="resource-gate-download" href="https://web.archive.org/web/20180502054513/http://download-cdn.miitomo.com/native/20180125111639/android/v2/asset_model_character_mii_AFLResHigh_2_3_dat.zip">Download the Miitomo ZIP</a> from the Internet Archive.
+              <p id="resource-gate-fallback" hidden>Couldn’t open your browser. Copy this link into it:
+                <input type="text" readonly aria-label="Miitomo ZIP download link" />
+              </p>
+            </li>
+            <li>Right-click the ZIP and select <strong>Extract All…</strong></li>
+            <li>Click <strong>Choose file…</strong> below and select <strong>AFLResHigh_2_3.dat</strong> from the extracted folder.</li>
           </ol>
-          <p class="hint">Already have FFLResHigh.dat from another Mii app? You can choose it now.</p>
-          <p id="resource-gate-fallback" hidden>Copy this link into your browser:
-            <a href="https://github.com/njiedev/miituber#one-time-setup-the-mii-resource-file" target="_blank" rel="noopener noreferrer">https://github.com/njiedev/miituber#one-time-setup-the-mii-resource-file</a>
-          </p>
+          <p class="hint">Already have <strong>ffl_hires.dat</strong> from another Mii app? Try choosing it instead. MiiTuber saves a local copy.</p>
           <p id="resource-gate-status" role="status" aria-live="polite"></p>
         </div>
         <div class="modal__footer">
-          <button class="btn" id="resource-gate-guide" type="button">Open setup guide</button>
           <button class="btn btn--primary" id="resource-gate-pick" type="button" autofocus>Choose file&hellip;</button>
         </div>
       </dialog>

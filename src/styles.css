@@ -1263,8 +1263,13 @@ select {
   gap: 6px;
 }
 
-#resource-gate-fallback a {
+#resource-gate-download {
   color: var(--accent);
+  text-decoration: underline;
+}
+
+#resource-gate-fallback input {
+  width: 100%;
   user-select: all;
 }
 

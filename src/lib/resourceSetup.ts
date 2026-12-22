@@ -61,18 +61,21 @@ export async function loadFflContext(desktop: boolean): Promise<FFLContext> {
 async function promptForResource(warning: string): Promise<FFLContext> {
   const gate = document.querySelector<HTMLDialogElement>("#resource-gate")!;
   const pick = gate.querySelector<HTMLButtonElement>("#resource-gate-pick")!;
-  const guide = gate.querySelector<HTMLButtonElement>("#resource-gate-guide")!;
+  const download = gate.querySelector<HTMLAnchorElement>("#resource-gate-download")!;
   const fallback = gate.querySelector<HTMLElement>("#resource-gate-fallback")!;
-  const link = fallback.querySelector<HTMLAnchorElement>("a")!;
+  const url = fallback.querySelector<HTMLInputElement>("input")!;
   const status = gate.querySelector<HTMLElement>("#resource-gate-status")!;
   gate.oncancel = (event) => event.preventDefault();
-  guide.onclick = async () => {
+  download.onclick = async (event) => {
+    event.preventDefault();
     try {
-      await openUrl(link.href);
+      await openUrl(download.href);
       fallback.hidden = true;
     } catch {
+      url.value = download.href;
       fallback.hidden = false;
-      link.focus();
+      url.focus();
+      url.select();
     }
   };
   status.textContent = warning;
