@@ -186,8 +186,9 @@ describe("Creator imports", () => {
   it("preserves tertiary color without inventing a visible trim mask", () => {
     const data = creator(140);
     Object.assign(data, { 99: 2, 127: 0, 128: 8 });
-    expect(parseMiiImport(data).originalBytes[127]).toBe(0);
-    expect(parseMiiImport(data).omitted).toEqual(["extra hat colors", "mouth rotation"]);
+    const { originalBytes, omitted } = parseMiiImport(data);
+    expect(originalBytes[127]).toBe(0);
+    expect(omitted).toEqual(["extra hat colors", "mouth rotation"]);
     data[99] = 5;
     expect(parseMiiImport(data).omitted).toContain("extra hat colors");
   });
@@ -201,8 +202,9 @@ describe("Creator imports", () => {
     });
     expect(data).toEqual(before);
     data[99] = 50;
-    expect(parseMiiImport(data).accessories?.hatTrim).toBeUndefined();
-    expect(parseMiiImport(data).omitted).toContain("extra hat colors");
+    const { accessories, omitted } = parseMiiImport(data);
+    expect(accessories?.hatTrim).toBeUndefined();
+    expect(omitted).toContain("extra hat colors");
     data[99] = 52;
     data[127] = 100;
     expect(parseMiiImport(data).omitted).toEqual(["hat trim"]);
